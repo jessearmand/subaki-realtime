@@ -21,7 +21,7 @@ beforeAll(() => {
   process.env.ELEVENLABS_API_KEY = "test";
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
-    if (url.startsWith("https://api.mem0.ai")) {
+    if (new URL(url).origin === "https://api.mem0.ai") {
       mem0Bodies.push(JSON.parse(String(init?.body)));
       return Response.json({ results: [] });
     }

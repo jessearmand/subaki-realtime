@@ -221,6 +221,22 @@ fnox exec -- bun scripts/openai-live/create-voices.ts
 The script writes each voice id back to the config. Until a voice has an id,
 the built-in voice speaks.
 
+To keep a copy of the stored calls in an S3 bucket of your own, run:
+
+```sh
+mise run mirror-archil -- <bucket> --dry-run   # show what would be uploaded
+mise run mirror-archil -- <bucket>
+```
+
+It reads the disk through Archil and uploads what is missing or changed, under
+the same keys. It never deletes from the bucket, and a rerun with nothing new
+uploads nothing. Objects are compared by content, so any bucket encryption
+works; where the ETag can't prove a match (SSE-KMS, multipart uploads) the
+object is read back and hashed. The bucket must exist, and the AWS CLI profile
+(`realtime-persona`, or `ARCHIL_MIRROR_PROFILE`) needs only `s3:ListBucket` on
+it and `s3:GetObject` / `s3:PutObject` on its objects. The copy is a snapshot:
+the app still reads and writes Archil.
+
 Secrets in **fnox**: `OPENAI_API_KEY` (required), `ARCHIL_API_KEY` (to store
 and list calls) and `MEM0_API_KEY` (memory). Without the Archil or mem0 key,
 calls still work, but they are not stored or remembered.

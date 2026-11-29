@@ -230,7 +230,9 @@ mise run mirror-archil -- <bucket>
 
 It reads the disk through Archil and uploads what is missing or changed, under
 the same keys. It never deletes from the bucket, and a rerun with nothing new
-uploads nothing. The bucket must exist, and the AWS CLI profile
+uploads nothing. Objects are compared by content, so any bucket encryption
+works; where the ETag can't prove a match (SSE-KMS, multipart uploads) the
+object is read back and hashed. The bucket must exist, and the AWS CLI profile
 (`realtime-persona`, or `ARCHIL_MIRROR_PROFILE`) needs only `s3:ListBucket` on
 it and `s3:GetObject` / `s3:PutObject` on its objects. The copy is a snapshot:
 the app still reads and writes Archil.

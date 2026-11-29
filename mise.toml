@@ -133,6 +133,12 @@ else
 fi
 '''
 
+[tasks.mirror-archil]
+description = "Mirror the Archil disk's stored calls into your own S3 bucket: mise run mirror-archil -- <bucket> [--dry-run]"
+# One way and additive; see scripts/archil/mirror-to-s3.ts. The bucket can also
+# come from ARCHIL_MIRROR_BUCKET, and the AWS profile from ARCHIL_MIRROR_PROFILE.
+run = "fnox exec -- bun scripts/archil/mirror-to-s3.ts"
+
 [tasks.stop]
 description = "Stop the dev server listening on PORT (default 3000)"
 run = '''

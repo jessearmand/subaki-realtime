@@ -7,6 +7,9 @@
 // This module only maps persona id → public agent id (agent IDs are
 // widget-embeddable, not secret — see README).
 //
+// The standalone `explorer` pair is the exception: its EN agent is authored in
+// the dashboard, and scripts/elevenlabs/explorer-ja.ts makes the JA one.
+//
 // Any persona without an entry falls back to NEXT_PUBLIC_ELEVENLABS_AGENT_ID,
 // preserving the original single-agent behavior. If an agent is recreated,
 // refresh its ID here from `elevenlabs agents status`.
@@ -26,6 +29,8 @@ const PERSONA_AGENT_IDS: Record<string, string> = {
   echo: "agent_7501kzp5dh8necnvagqy7x42g8fw",
   cipher: "agent_5401kzp5dk2veh0anh8xgm0wa51k",
   vesper: "agent_5701kzp5dn4me4nt5vk1ya61kf48",
+  // Standalone persona: the dashboard-authored `explorer` agent.
+  zara: "agent_0701ksfnj6kzfg2rq4gznfpjmfx4",
 };
 
 const PERSONA_AGENT_IDS_JA: Record<string, string> = {
@@ -36,6 +41,8 @@ const PERSONA_AGENT_IDS_JA: Record<string, string> = {
   echo: "agent_8701m0ws55jzfff8stqz47gb4rj4",
   cipher: "agent_7101m0ws5795fqa8fq1zk7bjew9t",
   vesper: "agent_0001m0ws5960ehtr2fxpnrgwvfhx",
+  // explorer-ja, created by scripts/elevenlabs/explorer-ja.ts.
+  zara: "agent_2201m8kfc2yrfpavs74pqrgsp5g8",
 };
 
 /**

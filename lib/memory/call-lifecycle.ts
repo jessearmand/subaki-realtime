@@ -22,8 +22,8 @@ import type { IngestTarget } from "./client";
 
 export interface LifecycleDeps {
   userId: () => string;
-  recall: (userId: string) => Promise<string[]>;
-  format: (memories: string[], lang: Lang) => string | null;
+  recall: (userId: string, persona?: string) => Promise<string[]>;
+  format: (memories: string[], lang: Lang, persona?: string) => string | null;
   ingest: (target: IngestTarget) => void;
 }
 
@@ -71,7 +71,7 @@ export class MemoryCallLifecycle {
       lang,
       memory,
       preface,
-      recall: memory ? this.deps.recall(userId) : NO_MEMORIES,
+      recall: memory ? this.deps.recall(userId, persona) : NO_MEMORIES,
     };
     return userId;
   }
@@ -88,7 +88,7 @@ export class MemoryCallLifecycle {
     if (!call.memory) return;
     void call.recall.then((memories) => {
       if (this.attempt !== attempt || this.current !== call) return;
-      const text = this.deps.format(memories, call.lang);
+      const text = this.deps.format(memories, call.lang, call.persona);
       if (text) trySend(send, text);
     });
   }

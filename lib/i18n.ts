@@ -129,6 +129,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "personas.firstMessage": "FIRST MESSAGE",
     "personas.jaAgent": "JA AGENT",
     "personas.jaPrompt": "JA VOICE",
+    "personas.standalone": "INDEPENDENT · ELEVENLABS ONLY",
     "personas.jaPromptValue": "via prompt · same voice",
     "personas.jaVoiceValue": "native voice · {voice}",
     "slot.name": "EMPTY SLOT",
@@ -139,7 +140,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "convs.eyebrow": "004 / HISTORY",
     "convs.title": "Conversations.",
     "convs.lede":
-      "Calls you've had, newest first. Read one back, or continue it: the same aspect picks up the thread on your next call.",
+      "Calls you've had, newest first. Read one back, or continue it: the same persona picks up the thread on your next call.",
     "convs.source": "ELEVENLABS · OPENAI LIVE",
     "convs.refresh": "REFRESH",
     "convs.loading": "loading…",
@@ -159,7 +160,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "convs.continueNote":
       "Switches to {transport} with {name}. {name} opens with a greeting, then picks up the thread.",
     "convs.continueUnmapped":
-      "This call ran on an agent that isn't one of the seven aspects, so it can't be continued.",
+      "This call ran on an agent that isn't one of these personas, so it can't be continued.",
     "convs.busy": "Hang up the current call first, then continue this one.",
     "providers.eyebrow": "002 / TRANSPORT",
     "providers.title": "Realtime providers.",
@@ -353,6 +354,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "personas.firstMessage": "第一声",
     "personas.jaAgent": "日本語エージェント",
     "personas.jaPrompt": "日本語の声",
+    "personas.standalone": "独立ペルソナ · ELEVENLABS 専用",
     "personas.jaPromptValue": "プロンプト指定 · 同じ声",
     "personas.jaVoiceValue": "母語話者の声 · {voice}",
     "slot.name": "空きスロット",
@@ -362,7 +364,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "convs.eyebrow": "004 / 履歴",
     "convs.title": "会話。",
     "convs.lede":
-      "これまでの通話を新しい順に。読み返すことも、続きを話すこともできます。次の通話で、同じ相が話の続きを引き取ります。",
+      "これまでの通話を新しい順に。読み返すことも、続きを話すこともできます。次の通話で、同じペルソナが話の続きを引き取ります。",
     "convs.source": "ELEVENLABS · OPENAI LIVE",
     "convs.refresh": "再読み込み",
     "convs.loading": "読み込み中…",
@@ -383,7 +385,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "convs.continueNote":
       "{transport} の{name}に切り替えます。{name}はあいさつのあと、話の続きを引き取ります。",
     "convs.continueUnmapped":
-      "この通話は七つの相のどれでもないエージェントで行われたため、続きは話せません。",
+      "この通話はどのペルソナでもないエージェントで行われたため、続きは話せません。",
     "convs.busy": "いまの通話を切ってから、この会話の続きを話してください。",
     "providers.eyebrow": "002 / 通信経路",
     "providers.title": "リアルタイム・プロバイダ。",

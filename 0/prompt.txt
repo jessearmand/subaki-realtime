@@ -1,0 +1,77 @@
+We can push to remote origin and create. a PR
+
+---
+
+/aws-storage Next, I'd like to evaluate migrating archil data to a different region in s3
+
+We don't need to do the migration yet, but I'd like to understand what's needed. Archil should support using my own AWS account
+
+---
+
+Actually I just need to mirror the data on a bucket in Singapore `ap-southeast-1`
+As for Tokyo `ap-northeast-1` is this the same procedure as any other region, is there restrictions or prior setup needed in where the S3 buckets are created?
+
+---
+
+one-off copy, what do you mean the AWS tools failed to load?
+
+---
+
+I've set the region and profile 
+
+```
+aws configure set region ap-southeast-1 --profile realtime-persona
+```
+
+
+What's needed to create the IAM user via the aws CLI?
+
+---
+
+I might need the user next time, so I'll create now. The problem is 
+
+
+```
+
+<pasted_content id="71d1">
+aws login --profile AdministratorAccess-290227725488
+
+aws: [ERROR]: An error occurred (Configuration): Profile 'AdministratorAccess-290227725488' is already configured with SSO credentials.
+
+You may run 'aws login --profile new-profile-name' to create a new profile with the specified name. Otherwise you must first manually remove the existing credentials from 'AdministratorAccess-290227725488'.
+</pasted_content id="71d1">
+
+```
+
+---
+
+❯ aws iam create-user --user-name tsubaki-mirror --profile AdministratorAccess-290227725488
+
+aws: [ERROR]: An error occurred (ForbiddenException) when calling the GetRoleCredentials operation: No access
+
+What do I need to configure here
+
+---
+
+<!-- attach -->
+> realtime-persona still has no credentials. Once you create the access key, put it on that profile with aws configure --profile realtime-persona, which prompts for the key so it never appears in your shell history.
+
+The access key is configured, and the bucket name can be what you suggested, but replace tsubaki to subaki
+
+---
+
+<!-- attach -->
+> I created the bucket with your administrator profile. Your default session had expired, and the tsubaki-mirror user isn't allowed to create buckets. The upload and the verification ran as tsubaki-mirror through the realtime-persona profile.
+
+This is intended, based on the policy above right?
+
+---
+
+<!-- attach -->
+> The copy script is gone with the temporary folder. If you want it for next time, I can add it to scripts/ as a rerunnable command.
+
+Then, next let's create a mise task to perform the same migration, this can be tracked on scripts/
+
+---
+
+Yes, branch off main, I've signed with aws CLI, and mounted the archil disk (if needed), we can re-test the mise task

@@ -1,6 +1,7 @@
 // Display helpers shared by the conversation list and detail panes.
 
-import { PERSONAS, resolvePersona } from "@/lib/data";
+import { resolvePersona } from "@/lib/data";
+import { findPersona } from "@/lib/personas";
 import type { HistorySource } from "@/lib/conversations/types";
 import type { Lang } from "@/lib/lang";
 
@@ -32,6 +33,6 @@ export function formatDuration(secs: number): string {
 
 /** The persona's display name in the UI language, or undefined for an unmapped agent. */
 export function personaName(personaId: string | undefined, lang: Lang): string | undefined {
-  const p = personaId ? PERSONAS.find((x) => x.id === personaId) : undefined;
+  const p = findPersona(personaId);
   return p ? resolvePersona(p, lang).name : undefined;
 }

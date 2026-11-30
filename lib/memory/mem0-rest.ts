@@ -3,7 +3,8 @@
 // Plain fetch instead of the mem0ai SDK, matching the other provider routes.
 // Memory is scoped by user_id only: mem0 stores entities separately, so an AND
 // of user_id + agent_id returns nothing. Persona, language and source live in
-// metadata instead, which also keeps one memory shared by all seven aspects.
+// metadata instead, which also keeps one memory shared by all seven aspects. A
+// standalone persona is kept apart by its own user_id (lib/memory/scope.ts).
 
 const MEM0_BASE = "https://api.mem0.ai";
 

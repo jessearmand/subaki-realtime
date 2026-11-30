@@ -8,6 +8,13 @@
 // language regardless.
 
 import type { Lang } from "@/lib/lang";
+import { findPersona } from "@/lib/personas";
+
+// A standalone persona has no other aspects, and its memories are its own.
+const STANDALONE_HEAD: Record<Lang, string> = {
+  en: "What you remember about the person you are speaking with, from your earlier conversations with them:",
+  ja: "いま話している相手について、以前の会話からあなたが覚えていること：",
+};
 
 const FRAMING: Record<Lang, { head: string; rules: string[] }> = {
   en: {
@@ -31,8 +38,13 @@ const FRAMING: Record<Lang, { head: string; rules: string[] }> = {
 };
 
 /** The contextual-update text for these memories, or null when there is nothing to send. */
-export function formatMemoryUpdate(memories: string[], lang: Lang): string | null {
+export function formatMemoryUpdate(
+  memories: string[],
+  lang: Lang,
+  personaId?: string,
+): string | null {
   if (memories.length === 0) return null;
-  const { head, rules } = FRAMING[lang];
+  const { head: spiritHead, rules } = FRAMING[lang];
+  const head = findPersona(personaId)?.standalone ? STANDALONE_HEAD[lang] : spiritHead;
   return [head, ...memories.map((m) => `- ${m}`), "", ...rules].join("\n");
 }

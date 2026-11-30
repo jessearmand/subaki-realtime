@@ -42,6 +42,13 @@ export interface Persona {
   desc: string;
   wpm: number;
   ja: PersonaJa;
+  /** Set on personas that are not Tsubaki aspects (lib/standalone-personas.ts). */
+  standalone?: {
+    /** The only engines this persona is offered on. */
+    engines: NonNullable<Provider["engine"]>[];
+    /** Platform agent name; its Japanese twin adds "-ja". */
+    agentName: string;
+  };
 }
 
 /** A persona resolved to the session language, for display. */

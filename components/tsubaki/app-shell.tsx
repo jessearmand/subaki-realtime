@@ -11,16 +11,10 @@ import { ConversationsView } from "./conversations-view";
 import { SettingsView } from "./settings-view";
 import { TweaksPanel } from "./tweaks-panel";
 import { RoutingNotice } from "./routing-notice";
-import {
-  PERSONAS,
-  PROVIDERS,
-  TOOLS_DEFAULT,
-  resolvePersona,
-  type Persona,
-  type Provider,
-  type Tool,
-} from "@/lib/data";
+import { PROVIDERS, TOOLS_DEFAULT, resolvePersona, type Provider, type Tool } from "@/lib/data";
 import type { Lang } from "@/lib/lang";
+import { findPersona } from "@/lib/personas";
+import { usePersona } from "@/hooks/use-persona";
 import { makeT } from "@/lib/i18n";
 import { useJaFonts } from "@/hooks/use-ja-fonts";
 import { useRestartAfterRoute, useSessionRouting } from "@/hooks/use-session-routing";
@@ -40,11 +34,11 @@ export function AppShell() {
   const [lmModelId, setLmModelId] = useLmModel();
   const [nav, setNav] = useState<NavId>("call");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [persona, setPersona] = useState<Persona>(PERSONAS[0]);
   // Transport + session language, and what happens when either changes
   // (JA failover, EN downgrade, new session on a live change).
   const routing = useSessionRouting();
   const { lang, provider } = routing;
+  const [persona, setPersona] = usePersona(provider);
   const [tools, setTools] = useState<Tool[]>(TOOLS_DEFAULT);
   const isMobile = useMediaQuery("(max-width: 760px)");
   // Bind the C/H/P/V/S section keys the sidebar advertises.
@@ -74,7 +68,7 @@ export function AppShell() {
   // CONTINUE on a stored call: its persona, on the transport that stored it, in
   // the language it ran in.
   const continueConversation = (detail: ConversationDetail) => {
-    const target = PERSONAS.find((p) => p.id === detail.personaId);
+    const target = findPersona(detail.personaId);
     const transport = PROVIDERS.find((p) => p.engine === SOURCE_ENGINE[detail.source]);
     if (!target || !transport || isLive(session.callState)) return;
     setPersona(target);

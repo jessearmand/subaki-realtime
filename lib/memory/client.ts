@@ -5,12 +5,12 @@ import type { Lang } from "@/lib/lang";
 
 const RECALL_TIMEOUT_MS = 5000;
 
-export async function recallMemories(userId: string): Promise<string[]> {
+export async function recallMemories(userId: string, persona?: string): Promise<string[]> {
   try {
     const res = await fetch("/api/memory/recall", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId }),
+      body: JSON.stringify({ userId, persona }),
       signal: AbortSignal.timeout(RECALL_TIMEOUT_MS),
     });
     if (!res.ok) return [];

@@ -20,6 +20,8 @@ import {
 import { isConversationId, isMemoryUserId } from "@/lib/memory/ids";
 import { Mem0Error, addMemories, mem0ApiKey } from "@/lib/memory/mem0-rest";
 import { LANGS, type Lang } from "@/lib/lang";
+import { memoryScope } from "@/lib/memory/scope";
+import { agentPersona } from "@/lib/realtime/elevenlabs-agent";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -70,15 +72,18 @@ export async function POST(req: Request): Promise<Response> {
     if (!messages.some((m) => m.role === "user")) {
       return Response.json({ status: "skipped", reason: "no user turns" });
     }
+    // The agent that answered decides whose memory this is; the browser's
+    // persona only covers agents the maps don't know.
+    const spoken = (conv.agent_id && agentPersona(conv.agent_id)?.personaId) || personaId;
     const event = await addMemories(
       mem0Key,
-      userId,
+      memoryScope(userId, spoken),
       messages,
       {
         source: "elevenlabs",
         conversation_id: conversationId,
         agent: conv.agent_name ?? "",
-        persona: personaId,
+        persona: spoken,
         lang: sessionLang,
       },
       conv.metadata?.start_time_unix_secs,

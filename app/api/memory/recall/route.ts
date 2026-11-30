@@ -1,4 +1,5 @@
-// Pre-call recall: the visitor's most recent mem0 memories, shared by all personas.
+// Pre-call recall: the visitor's most recent mem0 memories, shared by the seven
+// aspects; a standalone persona recalls only its own (lib/memory/scope.ts).
 //
 // The browser calls this when CALL is pressed, in parallel with connecting, and
 // hands the result to the agent as a contextual update once the call is up.
@@ -10,6 +11,7 @@
 
 import { isMemoryUserId } from "@/lib/memory/ids";
 import { Mem0Error, listRecentMemories, mem0ApiKey } from "@/lib/memory/mem0-rest";
+import { memoryScope } from "@/lib/memory/scope";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,8 +25,9 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   let userId: unknown;
+  let persona: unknown;
   try {
-    ({ userId } = (await req.json()) as { userId?: unknown });
+    ({ userId, persona } = (await req.json()) as { userId?: unknown; persona?: unknown });
   } catch {
     return Response.json({ error: "Invalid JSON body." }, { status: 400 });
   }
@@ -33,7 +36,8 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   try {
-    const memories = await listRecentMemories(apiKey, userId, RECALL_LIMIT);
+    const scope = memoryScope(userId, typeof persona === "string" ? persona : undefined);
+    const memories = await listRecentMemories(apiKey, scope, RECALL_LIMIT);
     return Response.json(
       { memories: memories.map((m) => m.memory).filter(Boolean) },
       { headers: { "Cache-Control": "no-store" } },

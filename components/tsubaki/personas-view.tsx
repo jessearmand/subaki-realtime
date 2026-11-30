@@ -1,7 +1,8 @@
 import { Btn } from "./primitives";
 import { LangSwitch } from "./lang-switch";
 import { useT } from "./i18n-context";
-import { PERSONAS, resolvePersona, type Persona, type Provider } from "@/lib/data";
+import { resolvePersona, type Persona, type Provider } from "@/lib/data";
+import { jaAgentName, personasFor } from "@/lib/personas";
 import type { Lang } from "@/lib/lang";
 import { resolveLiveVoice } from "@/lib/realtime/openai-live-voices";
 
@@ -32,7 +33,7 @@ function PersonaCard({
   const jaAgent = provider.ja === "agent";
   const jaVoice = provider.ja === "voice" ? resolveLiveVoice(p.id, "ja").label : null;
   let jaSupport = t("personas.jaPromptValue");
-  if (jaAgent) jaSupport = `tsubaki-${p.id}-ja`;
+  if (jaAgent) jaSupport = jaAgentName(p.id);
   else if (jaVoice) jaSupport = t("personas.jaVoiceValue", { voice: jaVoice });
   let footVoice = r.voice;
   if (ja && jaVoice) footVoice = jaVoice;
@@ -62,6 +63,7 @@ function PersonaCard({
       <div className="tb-persona-accent">
         {r.accent} · {r.aspect}
       </div>
+      {p.standalone && <div className="tb-persona-solo">{t("personas.standalone")}</div>}
       <div className="tb-persona-traits">
         {r.traits.map((trait) => (
           <span key={trait} className="tb-trait">
@@ -130,7 +132,7 @@ export function PersonasView({
       </div>
 
       <div className="tb-grid">
-        {PERSONAS.map((p, i) => (
+        {personasFor(provider).map((p, i) => (
           <PersonaCard
             key={p.id}
             p={p}

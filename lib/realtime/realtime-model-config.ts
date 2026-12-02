@@ -15,7 +15,7 @@ import type { Lang } from "@/lib/lang";
 /** OpenAI realtime model — used for the ephemeral-token mint and `session.update`. */
 export const OPENAI_REALTIME_MODEL: string = catalog.openai.model;
 
-/** GPT-Live model — the OPENAI LIVE row (session created server-side, app/api/openai-live). */
+/** GPT-Live model id sent at session creation (app/api/openai-live). The UI labels the row "gpt-live" (lib/data.ts). */
 export const OPENAI_LIVE_MODEL: string = catalog.openaiLive.model;
 
 /** Text model that titles and summarizes a finished OPENAI LIVE call (lib/conversations/live-digest.ts). */

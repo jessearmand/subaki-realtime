@@ -197,7 +197,7 @@ caption instead of connecting.
 
 ## Wiring the OPENAI LIVE provider (GPT-Live)
 
-The **OPENAI LIVE** row runs `gpt-live-1`, OpenAI's full-duplex voice model:
+The **OPENAI LIVE** row runs `gpt-live-1.1`, OpenAI's full-duplex voice model:
 it listens while it speaks, so you can talk over it at any time. GPT-Live has no
 browser token, so the server creates the session:
 

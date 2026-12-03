@@ -55,7 +55,7 @@ Secrets live in **fnox** (`fnox.toml`, OS keychain-backed): `ELEVENLABS_API_KEY`
 | OPENAI | `openai` | WebRTC, `/api/openai/token` | `prompt` (+ transcription hint) | `use-openai-session`, `openai-agent`, `config/realtime-models.json` |
 | OPENAI LIVE | `openai-live` | WebRTC; the server creates the session (`/api/openai-live/session`) and attaches a sideband | `voice` | `use-openai-live-session`, `live-connection`, `openai-live-agent`, `openai-live-voices`, `config/openai-live-voices.json` |
 | ELEVENLABS | `elevenlabs` | `@elevenlabs/react` (WebRTC) | `agent` | `use-realtime-session`, `elevenlabs-agent` |
-| GOOGLE | `gemini` | Browser WS (v1alpha `BidiGenerateContentConstrained`), `/api/gemini/token` | `prompt` | `use-gemini-session`, `gemini-agent` |
+| GOOGLE | `gemini` | Browser WS (v1beta `BidiGenerateContentConstrained`, `gemini-4-live`), `/api/gemini/token` | `prompt` | `use-gemini-session`, `gemini-agent` |
 | MISTRAL | `cascade` | STT → LM → TTS turns, `/api/{stt,llm,tts}` + STT proxy | none | `cascade-provider` skill |
 | FAL.AI | `fal` | Browser WS, `/api/fal/token` | none | `fal-personaplex-provider` skill |
 | KYUTAI | `moshi` | Local WS :8998 | none | `kyutai-local-provider` skill |
@@ -106,7 +106,7 @@ One `Lang` (`lib/lang.ts`: `"en" | "ja"`) drives three things together: which ag
 **Voice.** Each transport speaks Japanese at its own level (`Provider.ja`):
 - `agent` (ElevenLabs): a dedicated JA platform agent per persona (`tsubaki-<id>-ja`, `PERSONA_AGENT_IDS_JA`), with its own JA prompt and a cast native-speaker voice.
 - `voice` (OPENAI LIVE): Japanese through the instructions like `prompt`, but spoken by a native voice cast per persona (`config/openai-live-voices.json`): harema (feminine), shida (masculine), or a custom voice made from a text description by `scripts/openai-live/create-voices.ts` (needs the `api.voices.write` key scope). Until a custom voice has an id, the built-in voice speaks.
-- `prompt` (xAI, OpenAI, Gemini): none of these sessions has a language parameter. `localizeAgent` (`lib/realtime/japanese.ts`) appends a language rule to the English persona prompt and swaps the opening direction for the persona's `ja.greet`. The voice stays the same.
+- `prompt` (xAI, OpenAI, Gemini): none of these sessions sets a language parameter (xAI and OpenAI have none; Gemini 4 Live has `speechConfig.languageCode`, not wired yet). `localizeAgent` (`lib/realtime/japanese.ts`) appends a language rule to the English persona prompt and swaps the opening direction for the persona's `ja.greet`. The voice stays the same.
 - none (cascade, fal, KYUTAI): no Japanese path. Voxtral TTS has no Japanese and PersonaPlex is English-only. Don't fake one; set `ja` on the provider row only once the engine really speaks it.
 
 **Routing** (`hooks/use-session-routing.ts`):

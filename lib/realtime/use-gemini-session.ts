@@ -3,10 +3,10 @@
 // Real Gemini Live voice engine over a DIRECT browser→Google WebSocket.
 //
 // Architecture (no relay server, mirrors use-xai-session): mint a single-use
-// ephemeral auth token at /api/gemini/token, then open the v1alpha
+// ephemeral auth token at /api/gemini/token, then open the v1beta
 // `BidiGenerateContentConstrained` WebSocket with `?access_token=<token>`
-// (ephemeral tokens are v1alpha-only; the raw-key v1beta endpoint would expose
-// GEMINI_API_KEY). We own the whole audio pipeline: mic → PCM16 →
+// (tokens only work on the Constrained endpoint; the plain `BidiGenerateContent`
+// one needs the raw GEMINI_API_KEY). We own the whole audio pipeline: mic → PCM16 →
 // `realtimeInput.audio`; inbound `serverContent.modelTurn` inlineData → PCM16 →
 // AudioBuffer playback. Barge-in is server-VAD driven (`serverContent.interrupted`
 // → stop playback).
@@ -38,7 +38,7 @@ import {
 } from "./xai-audio";
 
 const REALTIME_URL =
-  "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained";
+  "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained";
 // Gemini Live always emits 24 kHz PCM16 regardless of the input rate.
 const OUTPUT_RATE = 24_000;
 const CHUNK_MS = 100;
@@ -341,8 +341,9 @@ export function useGeminiSession(
           }
           setCallState("listening");
           setCaption("listening…");
-          // Prompt an opening line so the agent speaks first (realtimeInput
-          // text is the only in-conversation text channel on Gemini Live).
+          // Prompt an opening line so the agent speaks first. realtimeInput text
+          // is the streaming user-turn channel; clientContent is reserved for
+          // seeding history (e.g. a continued call, still pending).
           send({ realtimeInput: { text: agent.firstMessage } });
           return;
         }

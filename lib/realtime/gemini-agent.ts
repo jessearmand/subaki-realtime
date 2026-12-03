@@ -100,8 +100,11 @@ const VAD_PATIENT: GeminiActivityDetection = {
 
 // Transport settings every persona shares; personas override the rest.
 const BASE: Pick<GeminiAgentConfig, "model" | "activityDetection"> = {
-  // The current recommended Live model (2.5/2.0 live models are deprecated).
-  model: "gemini-3.1-flash-live-preview",
+  // Gemini 4 Live in its fast default mode: no thinkingConfig, so the
+  // turnComplete lifecycle use-gemini-session relies on still holds. Setting a
+  // thinkingLevel of LOW/MEDIUM/HIGH would require tracking
+  // serverContent.interactionStatus instead (docs: live-api/thinking).
+  model: "gemini-4-live",
   // Global fallback for any persona that doesn't override activityDetection.
   activityDetection: VAD_RELAXED,
 };

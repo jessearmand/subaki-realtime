@@ -1,0 +1,9 @@
+Review the new updates from gemini-4-live model, and we can upgrade the existing gemini-live if it's a complete replacement
+
+https://aistudio.google.com/llms.txt
+
+Then branch out to feat/gemini-4-live to work on it
+
+---
+
+Commit the working tree changes with a sensible message.

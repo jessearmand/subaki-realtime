@@ -76,10 +76,10 @@ export function resolvePersona(p: Persona, lang: Lang): ResolvedPersona {
  *  - "voice"  — Japanese through the instructions, like "prompt", but spoken by
  *               a native Japanese voice cast per persona (OPENAI LIVE: harema,
  *               shida, or a custom voice; config/openai-live-voices.json).
- *  - "prompt" — no language parameter is set (xAI and OpenAI have none; Gemini 4
- *               Live has speechConfig.languageCode, not wired yet); Japanese is
- *               set through the instructions and the opening line, spoken by
- *               the persona's usual voice.
+ *  - "prompt" — Japanese is set through the instructions and the opening
+ *               line, spoken by the persona's usual voice. xAI and OpenAI have
+ *               no language parameter; Gemini adds speechConfig.languageCode
+ *               ja-JP as a hint (no audible difference by ear).
  * Absent ⇒ no Japanese path (Mistral's TTS has no Japanese; PersonaPlex is
  * English-only): Japanese fails over, and picking the transport drops to EN.
  */

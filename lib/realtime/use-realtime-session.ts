@@ -81,7 +81,8 @@ export function useRealtimeSession({
   /**
    * Session language. ElevenLabs routes it to a dedicated JA agent; xAI, OpenAI
    * and Gemini apply it through the prompt. Read when a call starts — changing
-   * it mid-call needs a new session (see use-session-routing).
+   * it mid-call needs a new session (see use-session-routing), except on
+   * Gemini, which swaps the prompt in place (switchLang).
    */
   lang?: Lang;
   /** Cascade-only: overrides the catalog default LM model (from the Providers picker). */
@@ -371,6 +372,13 @@ export function useRealtimeSession({
     timers.current.push(setTimeout(() => setCallState("listening"), 900));
   }, [engine, custom, conversation]);
 
+  // Only Gemini can change a live call's language in place; everything else
+  // reports false and routing restarts the session.
+  const switchLang = useCallback(
+    (next: Lang) => (engine === "gemini" ? gemini.switchLang(next) : false),
+    [engine, gemini],
+  );
+
   const toggleMute = useCallback(() => setMuted((m) => !m), []);
 
   // Manual end-of-turn — only the half-duplex cascade STT exposes one.
@@ -424,6 +432,7 @@ export function useRealtimeSession({
       start,
       hangup,
       interrupt,
+      switchLang,
       sendTurn,
       canSendTurn,
       sendTurnEnabled,
@@ -442,6 +451,7 @@ export function useRealtimeSession({
       start,
       hangup,
       interrupt,
+      switchLang,
       sendTurn,
       canSendTurn,
       sendTurnEnabled,

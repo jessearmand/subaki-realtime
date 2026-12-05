@@ -286,6 +286,14 @@ reasoning (`thinkingLevel` LOW/MEDIUM/HIGH) would need the hook to track
 model: it may choose not to answer audio it judges is not addressed to it (for
 example background talk).
 
+Japanese sessions also set `speechConfig.languageCode` to `ja-JP`, as a hint:
+the prompt decides the language, and by ear a call set up with `ja-JP` sounds
+the same as one switched to Japanese mid-call without it. Switching
+language during a connected call doesn't reconnect: the hook sends a
+`contextUpdate` with the other language's system instruction, and the call
+carries on with its history. The voice and `languageCode` stay as the call was
+set up, since a context update can only change the instruction and tools.
+
 Keep `GEMINI_API_KEY` in **fnox** and run via `fnox exec -- bun run dev` /
 `mise run dev`. No `GEMINI_*` values live in `.env` files.
 

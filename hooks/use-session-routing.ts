@@ -10,7 +10,9 @@
 // - Failover is a transport concern, and a mid-call handover doesn't work
 //   upstream. Any change that re-points the session at a different agent or
 //   prompt (transport OR language) ends a live call and opens a NEW session;
-//   the old one is never kept alive.
+//   the old one is never kept alive. The one exception: a language change on
+//   the same transport, when its engine can swap the prompt in place
+//   (SessionApi.switchLang, Gemini only), keeps the call.
 // - The two directions are separate, never one symmetric effect:
 //   · Japanese picked on a transport with no JA path → the transport moves to
 //     the last one a Japanese session ran on, else the best available (a
@@ -32,6 +34,8 @@ export interface RouteNotice {
   phase: "switching" | "done";
   /** Whether a live call was replaced (vs. a change made while idle). */
   live: boolean;
+  /** The live call kept going: its engine switched language without a new session. */
+  inPlace?: boolean;
   from: string;
   to: string;
   lang: Lang;
@@ -121,6 +125,13 @@ export function useSessionRouting(): SessionRouting {
       setLang(next.lang);
       if (next.lang === "ja" && next.provider.ja) lastJaRef.current = next.provider.id;
 
+      // Same transport, new language: let the engine keep the call if it can.
+      const sameTransport = next.provider.id === provider.id;
+      if (live && sameTransport && next.lang !== lang && session.switchLang(next.lang)) {
+        showNotice({ ...info, phase: "done", inPlace: true }, NOTICE_MS.live);
+        return;
+      }
+
       if (live) {
         // Hang up the old session; useRestartAfterRoute opens the new one.
         session.hangup();
@@ -133,7 +144,7 @@ export function useSessionRouting(): SessionRouting {
       if (kind === "switch") showNotice(null);
       else showNotice(info, NOTICE_MS.idle);
     },
-    [provider, showNotice],
+    [provider, lang, showNotice],
   );
 
   const changeLang = useCallback(

@@ -17,7 +17,8 @@ function noticeText(t: Translate, notice: RouteNotice, personaId: string): strin
         : t("route.via.prompt");
   if (kind === "switch") {
     const langName = t(`lang.name.${lang}`);
-    return t("route.switch.done", { to, lang: lang === "ja" ? `${langName} · ${via}` : langName });
+    const key = notice.inPlace ? "route.switch.inplace" : "route.switch.done";
+    return t(key, { to, lang: lang === "ja" ? `${langName} · ${via}` : langName });
   }
   return t(`route.${kind}.${live ? "done" : "idle"}`, { to, via });
 }

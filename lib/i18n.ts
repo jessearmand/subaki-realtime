@@ -117,6 +117,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "route.via.voice": "NATIVE VOICE {voice}",
     "route.switch.switching": "▲ ENDING SESSION ON {from} → NEW SESSION ON {to}",
     "route.switch.done": "● NEW SESSION ON {to} · {lang}",
+    "route.switch.inplace": "● SAME SESSION ON {to} · {lang}",
     "route.unavailable": "▲ NO TRANSPORT SPEAKS JAPANESE — LANGUAGE STAYS EN",
 
     // Personas
@@ -343,6 +344,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "route.via.voice": "母語話者の声 {voice}",
     "route.switch.switching": "▲ {from} のセッションを終了 → {to} で新規セッション",
     "route.switch.done": "● {to} で新しいセッション · {lang}",
+    "route.switch.inplace": "● {to} のセッションのまま · {lang}",
     "route.unavailable": "▲ 日本語に対応する通信経路がありません — 英語のまま",
 
     "personas.eyebrow": "001 / 音声ライブラリ",

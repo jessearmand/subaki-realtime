@@ -63,7 +63,7 @@ Secrets live in **fnox** (`fnox.toml`, OS keychain-backed): `ELEVENLABS_API_KEY`
 - **Standalone personas** (`lib/standalone-personas.ts`) are not aspects of the spirit. ZARA (ザラ) is the dashboard-authored `explorer` agent plus `explorer-ja`, made by `scripts/elevenlabs/explorer-ja.ts` (rerun it to change the JA prompt; `gen-agent-configs.ts` doesn't cover either). One is listed only on the engines in `standalone.engines`; on any other, the last selected aspect becomes the selection (`hooks/use-persona.ts`). It keeps its own memory. Look personas up through `lib/personas.ts`; `PERSONAS` is the seven only.
 - **Personas are data, not env vars.** Each engine resolves model/voice/prompt from the selected persona at `start()` (`*-agent.ts`). The provider-neutral character model is `docs/persona-architecture.md`; the shared identity prompt is `shared-persona-prompt.ts`.
 - **Engine hooks read persona (and language, where they take it) through refs at `start()`**, never through stale closures.
-- **Per-start attempt tokens:** a language change mid-call hangs up and restarts the *same* hook. A shared `endedRef` boolean alone lets leftover setup from the old call resume into the new one, because the new `start()` resets it to `false`.
+- **Per-start attempt tokens:** a language change mid-call hangs up and restarts the *same* hook (except on Gemini once connected, which switches in place; see Routing). A shared `endedRef` boolean alone lets leftover setup from the old call resume into the new one, because the new `start()` resets it to `false`.
   - **Fenced:** xAI, OpenAI and Gemini give each `start()` its own token (`attemptRef` + `ended()`), checked by every async continuation. OPENAI LIVE gives each call its own `LiveConnection` and checks `connRef.current === conn` instead.
   - **Not fenced yet:** fal and KYUTAI still rely on a shared `endedRef`, and the cascade has no per-start guard. Routing never restarts them in place, because they have no Japanese path and any route change moves the session to another hook. A fast manual hang-up → CALL could still hit the race.
   - Add the token before giving an engine a Japanese path, and in any new engine.
@@ -106,13 +106,13 @@ One `Lang` (`lib/lang.ts`: `"en" | "ja"`) drives three things together: which ag
 **Voice.** Each transport speaks Japanese at its own level (`Provider.ja`):
 - `agent` (ElevenLabs): a dedicated JA platform agent per persona (`tsubaki-<id>-ja`, `PERSONA_AGENT_IDS_JA`), with its own JA prompt and a cast native-speaker voice.
 - `voice` (OPENAI LIVE): Japanese through the instructions like `prompt`, but spoken by a native voice cast per persona (`config/openai-live-voices.json`): harema (feminine), shida (masculine), or a custom voice made from a text description by `scripts/openai-live/create-voices.ts` (needs the `api.voices.write` key scope). Until a custom voice has an id, the built-in voice speaks.
-- `prompt` (xAI, OpenAI, Gemini): none of these sessions sets a language parameter (xAI and OpenAI have none; Gemini 4 Live has `speechConfig.languageCode`, not wired yet). `localizeAgent` (`lib/realtime/japanese.ts`) appends a language rule to the English persona prompt and swaps the opening direction for the persona's `ja.greet`. The voice stays the same.
+- `prompt` (xAI, OpenAI, Gemini): `localizeAgent` (`lib/realtime/japanese.ts`) appends a language rule to the English persona prompt and swaps the opening direction for the persona's `ja.greet`. The voice stays the same. xAI and OpenAI have no language parameter; Gemini also sets `speechConfig.languageCode` `ja-JP` at setup (`SPEECH_LANGUAGE` in `gemini-agent.ts`), a hint that doesn't override the prompt's language. By ear it makes no audible difference against a call switched to Japanese mid-call without it, so the in-place switch below costs nothing.
 - none (cascade, fal, KYUTAI): no Japanese path. Voxtral TTS has no Japanese and PersonaPlex is English-only. Don't fake one; set `ja` on the provider row only once the engine really speaks it.
 
 **Routing** (`hooks/use-session-routing.ts`):
 - Japanese picked on a no-path transport fails over to the last transport a Japanese session ran on, else the best available (`agent`, then `voice`, then `prompt`).
 - A no-path transport picked while Japanese is on drops the language to EN.
-- Any transport or language change during a call ends it and opens a new session; nothing is handed over mid-call. `routing-notice.tsx` explains each re-route.
+- Any transport or language change during a call ends it and opens a new session; nothing is handed over mid-call. The exception is `SessionApi.switchLang`: on GOOGLE, once connected, a language change sends a Gemini 4 Live `contextUpdate` with the other language's prompt and keeps the call (notice: "same session"). Only the system instruction changes; `speechConfig` (voice, `languageCode`) stays as the call was set up. `routing-notice.tsx` explains each re-route.
 
 **UI copy** (`lib/i18n.ts`, read through `useT()` from `components/tsubaki/i18n-context.tsx`):
 - Every UI label has a key in **both** `STRINGS.en` and `STRINGS.ja`. Missing JA keys fall back to EN silently, so check parity when adding keys.
@@ -172,7 +172,7 @@ Drive the running app in a browser at **1440×900** (desktop) and **390×844** (
 - The changed view in both languages: no clipped or overflowing JA strings, no English left in the JA UI (apart from identifiers and the known gaps above), and persona cards showing their JA face.
 - Switching language or transport while idle shows the right notice (failover / downgrade / none).
 
-Calls themselves need provider keys and a microphone, so they are **local checks**. For engine or routing changes, start a call, then switch language mid-call and while still connecting. The call should reopen once on the new agent or prompt, in the right language, with no duplicate connection and no stale "call ended".
+Calls themselves need provider keys and a microphone, so they are **local checks**. For engine or routing changes, start a call, then switch language mid-call and while still connecting. The call should reopen once on the new agent or prompt, in the right language, with no duplicate connection and no stale "call ended". On GOOGLE a connected call doesn't reopen: the next reply should come in the new language on the same connection.
 
 <!-- entire-agent:begin -->
 Read .entire/agent-guide.md for this repository's workflow, source inspection, and verification guidance.

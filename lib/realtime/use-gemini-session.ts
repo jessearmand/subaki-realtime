@@ -51,6 +51,11 @@ export interface GeminiSession {
   start: () => void;
   stop: () => void;
   interrupt: () => void;
+  /**
+   * Re-point a connected call at another language without reconnecting
+   * (Gemini 4 Live `contextUpdate`). False when there is no connected call.
+   */
+  switchLang: (lang: Lang) => boolean;
   setMuted: (muted: boolean) => void;
   getInputVolume: () => number;
   getOutputVolume: () => number;
@@ -107,6 +112,11 @@ export function useGeminiSession(
   // Latest selected persona, read at start() time (avoids stale closures).
   const personaRef = useRef(persona);
   personaRef.current = persona;
+  // The persona the live call was set up with. A persona can be picked while a
+  // call runs (the call keeps its voice), so switchLang resolves from this, not
+  // from the current selection: otherwise it would send another persona's
+  // prompt over this call's voice.
+  const callPersonaRef = useRef<string | undefined>(undefined);
   // Read at start(): the session language picks the prompt/greeting variant.
   const langRef = useRef(lang);
   langRef.current = lang;
@@ -302,7 +312,8 @@ export function useGeminiSession(
 
       // 3) Resolve the active persona's agent config, then open the WS
       //    (the ephemeral token rides the access_token query param).
-      const agent = resolveGeminiAgent(personaRef.current?.id, langRef.current);
+      callPersonaRef.current = personaRef.current?.id;
+      const agent = resolveGeminiAgent(callPersonaRef.current, langRef.current);
       const ws = new WebSocket(`${REALTIME_URL}?access_token=${encodeURIComponent(token)}`);
       wsRef.current = ws;
 
@@ -316,6 +327,7 @@ export function useGeminiSession(
               responseModalities: ["AUDIO"],
               speechConfig: {
                 voiceConfig: { prebuiltVoiceConfig: { voiceName: agent.voice } },
+                ...(agent.languageCode ? { languageCode: agent.languageCode } : {}),
               },
             },
             systemInstruction: { parts: [{ text: agent.instructions }] },
@@ -464,6 +476,20 @@ export function useGeminiSession(
     interruptTimerRef.current = setTimeout(() => setCallState("listening"), 600);
   }, []);
 
+  // Swap the prompt in place: the conversation, voice and connection carry on,
+  // and the next reply comes in the new language. Only the system instruction
+  // changes; speechConfig (voice, languageCode) stays as the call was set up.
+  // Before setupComplete there is nothing to update, so the caller restarts.
+  const switchLang = useCallback(
+    (next: Lang) => {
+      if (!streamingRef.current || wsRef.current?.readyState !== WebSocket.OPEN) return false;
+      const agent = resolveGeminiAgent(callPersonaRef.current, next);
+      send({ contextUpdate: { systemInstruction: { parts: [{ text: agent.instructions }] } } });
+      return true;
+    },
+    [send],
+  );
+
   const setMuted = useCallback((muted: boolean) => {
     mutedRef.current = muted;
     if (muted) inputRmsRef.current = 0;
@@ -498,10 +524,22 @@ export function useGeminiSession(
       start,
       stop,
       interrupt,
+      switchLang,
       setMuted,
       getInputVolume,
       getOutputVolume,
     }),
-    [callState, turns, caption, start, stop, interrupt, setMuted, getInputVolume, getOutputVolume],
+    [
+      callState,
+      turns,
+      caption,
+      start,
+      stop,
+      interrupt,
+      switchLang,
+      setMuted,
+      getInputVolume,
+      getOutputVolume,
+    ],
   );
 }

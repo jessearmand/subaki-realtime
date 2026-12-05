@@ -74,6 +74,12 @@ export interface GeminiAgentConfig {
   firstMessage: string;
   /** Turn-taking tuning, passed through to `automaticActivityDetection`. */
   activityDetection: GeminiActivityDetection;
+  /**
+   * BCP-47 code for `speechConfig.languageCode`, or undefined to leave the
+   * spoken language to the prompt. Set at setup only: a mid-call context
+   * update can swap the prompt but not this.
+   */
+  languageCode?: string;
 }
 
 // VAD presets matched to persona pacing, translated from the xAI numeric
@@ -233,6 +239,11 @@ const DEFAULT_PERSONA_AGENT: PersonaAgent = {
 You are a calm, engaging aspect of the ancient camellia spirit. Be helpful first and let the identity stay subtle.`,
 };
 
+// Gemini 4 Live speaks the language the prompt asks for; the code is only a
+// hint. By ear, a call set up with ja-JP and one switched to Japanese mid-call
+// (no code) sound the same, so the in-place switch loses nothing. EN sends none.
+const SPEECH_LANGUAGE: Partial<Record<Lang, string>> = { ja: "ja-JP" };
+
 /**
  * Merge the selected persona's personality over the shared BASE transport
  * config, in the session language (Japanese is prompt-level here — see
@@ -240,5 +251,9 @@ You are a calm, engaging aspect of the ancient camellia spirit. Be helpful first
  */
 export function resolveGeminiAgent(personaId?: string, lang: Lang = "en"): GeminiAgentConfig {
   const persona = (personaId && PERSONA_AGENTS[personaId]) || DEFAULT_PERSONA_AGENT;
-  return localizeAgent({ ...BASE, ...persona }, personaId, lang);
+  return localizeAgent(
+    { ...BASE, ...persona, languageCode: SPEECH_LANGUAGE[lang] },
+    personaId,
+    lang,
+  );
 }

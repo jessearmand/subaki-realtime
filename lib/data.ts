@@ -1,7 +1,11 @@
 // Sample data ported from the design bundle (screens.jsx).
 // Single source of truth for personas, providers, tools and the mock transcript.
 
-import { ELEVENLABS_TTS_MODEL, OPENAI_REALTIME_MODEL } from "@/lib/realtime/realtime-model-config";
+import {
+  ELEVENLABS_TTS_MODEL,
+  GEMINI_LIVE_MODEL,
+  OPENAI_REALTIME_MODEL,
+} from "@/lib/realtime/realtime-model-config";
 import type { Lang } from "@/lib/lang";
 
 /** The same manifestation voiced in Japanese — overrides the display fields. */
@@ -72,9 +76,10 @@ export function resolvePersona(p: Persona, lang: Lang): ResolvedPersona {
  *  - "voice"  — Japanese through the instructions, like "prompt", but spoken by
  *               a native Japanese voice cast per persona (OPENAI LIVE: harema,
  *               shida, or a custom voice; config/openai-live-voices.json).
- *  - "prompt" — the session has no language parameter (xAI, OpenAI, Gemini
- *               native audio); Japanese is set through the instructions and the
- *               opening line, spoken by the persona's usual voice.
+ *  - "prompt" — no language parameter is set (xAI and OpenAI have none; Gemini 4
+ *               Live has speechConfig.languageCode, not wired yet); Japanese is
+ *               set through the instructions and the opening line, spoken by
+ *               the persona's usual voice.
  * Absent ⇒ no Japanese path (Mistral's TTS has no Japanese; PersonaPlex is
  * English-only): Japanese fails over, and picking the transport drops to EN.
  */
@@ -295,7 +300,7 @@ export const PROVIDERS: Provider[] = [
   {
     id: "gemini",
     name: "GOOGLE",
-    model: "gemini-3.1-flash-live",
+    model: GEMINI_LIVE_MODEL,
     exec: "remote",
     note: "Lowest first-token latency. Video input.",
     engine: "gemini",

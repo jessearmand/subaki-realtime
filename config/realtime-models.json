@@ -12,5 +12,8 @@
       "en": "eleven_v4_turbo",
       "ja": "eleven_v4_turbo"
     }
+  },
+  "gemini": {
+    "model": "gemini-4-live"
   }
 }

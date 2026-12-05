@@ -1,26 +1,47 @@
 // Mints a short-lived Gemini Live ephemeral auth token server-side so the
 // browser can open a WebSocket to Google WITHOUT ever seeing GEMINI_API_KEY.
 //
-// Flow: client POSTs here → we call the v1alpha auth-token service via
-// @google/genai → return { token }. The browser then connects with
-//   wss://…/v1alpha.GenerativeService.BidiGenerateContentConstrained?access_token=<token>
+// Flow: client POSTs here → we POST the v1beta auth-token service with the
+// secret key → return { token }. The browser then connects with
+//   wss://…/v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=<token>
 //
-// Unlike the xAI/OpenAI mint routes (plain fetch), Google documents no raw REST
-// endpoint for token creation — only the SDK — so this route uses @google/genai.
-// The token is UNCONSTRAINED (no liveConnectConstraints): persona config stays
-// client-side in lib/realtime/gemini-agent.ts, mirroring the xAI engine.
+// Plain REST, like the xAI/OpenAI mint routes. The token is UNCONSTRAINED (no
+// bidiGenerateContentSetup): persona config stays client-side in
+// lib/realtime/gemini-agent.ts, mirroring the xAI engine. Constraining it would
+// mean editing this route whenever the setup payload changes (tools, model).
 //
 // Dev only: GEMINI_API_KEY is provided via fnox (`fnox exec -- bun run dev`).
-
-import { GoogleGenAI } from "@google/genai";
 
 export const runtime = "nodejs";
 // Never cache a freshly-minted token.
 export const dynamic = "force-dynamic";
 
+const AUTH_TOKENS_URL = "https://generativelanguage.googleapis.com/v1beta/auth_tokens";
 // Single-use token: one CALL press = one mint = one Live session.
 const TOKEN_TTL_MINUTES = 30;
 const NEW_SESSION_WINDOW_MINUTES = 1;
+
+/** The token's `name` is the credential; anything else means the mint failed. */
+function tokenName(body: string): string | null {
+  try {
+    const parsed: unknown = JSON.parse(body);
+    const name = (parsed as { name?: unknown } | null)?.name;
+    return typeof name === "string" && name ? name : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Google's error envelope is `{ error: { code, message, status } }`; keep the message short for a caption. */
+function googleErrorMessage(body: string): string | null {
+  try {
+    const parsed: unknown = JSON.parse(body);
+    const message = (parsed as { error?: { message?: unknown } } | null)?.error?.message;
+    return typeof message === "string" && message ? message.slice(0, 160) : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function POST(): Promise<Response> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -32,28 +53,43 @@ export async function POST(): Promise<Response> {
     );
   }
 
-  // Ephemeral tokens are v1alpha-only (SDK: "Support in v1alpha only").
-  const ai = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1alpha" } });
   const now = Date.now();
-
+  let upstream: Response;
   try {
-    const token = await ai.authTokens.create({
-      config: {
+    upstream = await fetch(AUTH_TOKENS_URL, {
+      method: "POST",
+      headers: { "x-goog-api-key": apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
         uses: 1,
         expireTime: new Date(now + TOKEN_TTL_MINUTES * 60_000).toISOString(),
         newSessionExpireTime: new Date(now + NEW_SESSION_WINDOW_MINUTES * 60_000).toISOString(),
-      },
+      }),
     });
-    if (!token.name) {
-      return Response.json({ error: "Gemini returned a token without a name." }, { status: 502 });
-    }
-    return Response.json({ token: token.name }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     return Response.json(
+      { error: `Failed to reach Gemini: ${err instanceof Error ? err.message : "network error"}` },
+      { status: 502 },
+    );
+  }
+
+  const text = await upstream.text();
+  if (!upstream.ok) {
+    // Google's message goes into `error`, which the client shows as the call
+    // caption; status + raw body (no key material) stay for DevTools.
+    const reason = googleErrorMessage(text);
+    return Response.json(
       {
-        error: `Gemini auth-token mint failed: ${err instanceof Error ? err.message : "unknown error"}`,
+        error: `Gemini auth-token mint failed (HTTP ${upstream.status}${reason ? `: ${reason}` : ""})`,
+        status: upstream.status,
+        detail: text,
       },
       { status: 502 },
     );
   }
+
+  const token = tokenName(text);
+  if (!token) {
+    return Response.json({ error: "Gemini returned a token without a name." }, { status: 502 });
+  }
+  return Response.json({ token }, { headers: { "Cache-Control": "no-store" } });
 }

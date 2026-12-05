@@ -14,6 +14,7 @@
 // Despina "smooth F".
 import { SHARED_PERSONA_PROMPT as SHARED } from "./shared-persona-prompt";
 import { localizeAgent } from "./japanese";
+import { GEMINI_LIVE_MODEL } from "./realtime-model-config";
 import type { Lang } from "@/lib/lang";
 
 // Prebuilt Gemini Live voices (native-audio roster); `(string & {})` keeps
@@ -100,8 +101,11 @@ const VAD_PATIENT: GeminiActivityDetection = {
 
 // Transport settings every persona shares; personas override the rest.
 const BASE: Pick<GeminiAgentConfig, "model" | "activityDetection"> = {
-  // The current recommended Live model (2.5/2.0 live models are deprecated).
-  model: "gemini-3.1-flash-live-preview",
+  // Gemini 4 Live in its fast default mode: no thinkingConfig, so the
+  // turnComplete lifecycle use-gemini-session relies on still holds. Setting a
+  // thinkingLevel of LOW/MEDIUM/HIGH would require tracking
+  // serverContent.interactionStatus instead (docs: live-api/thinking).
+  model: GEMINI_LIVE_MODEL,
   // Global fallback for any persona that doesn't override activityDetection.
   activityDetection: VAD_RELAXED,
 };

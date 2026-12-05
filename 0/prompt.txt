@@ -1,0 +1,31 @@
+We can push the changes and create a PR
+
+---
+
+Here's some reviews that I ran locally (not from github)
+
+
+```
+  
+
+<pasted_content id="ab59">
+1. In-browser sample rate check (lib/realtime/use-gemini-session.ts:182-189):
+      • The headless audio probe streamed audio/pcm;rate=16000, while the real browser hook sends the native AudioContext.
+      sampleRate (audio/pcm;rate=48000 or 44100). Google's Live API resamples non-16 kHz PCM, so this should work, but it's a
+      good reason not to skip the listed in-browser mic check.
+  2. Error detail in UI caption (app/api/gemini/token/route.ts:65-71, lib/realtime/use-gemini-session.ts:239-241):
+      • Minor UX trade-off: previously, data.error included the SDK error message in the caption; now it returns { error:
+      "Gemini auth-token mint failed", status, detail } (consistent with the xAI/OpenAI routes), so failures only show the
+      generic message in the UI caption and require DevTools Network to see status/detail.
+  3. Unconstrained tokens if ever deployed (app/api/gemini/token/route.ts:8-11):
+      • Fine for this dev-only console and clearly documented in the comment, but if Tsubaki is ever hosted publicly, locking at
+      least bidiGenerateContentSetup.model (or full setup constraints) on the token will prevent a client from repurposing
+      minted tokens.
+  4. Optional consistency / tiny nits (non-blocking):
+      • gemini-4-live is now duplicated in lib/data.ts:299 and lib/realtime/gemini-agent.ts:107 rather than sourced from
+      config/realtime-models.json (same pattern as xai, so totally fine if intentional).
+      • README.md:304-305 has a stray double semicolon in the list (...and the greeting is elicited through realtimeInput.text;
+      clientContent turns are kept for seeding history. — could use a comma or dash instead of the second ;).
+</pasted_content id="ab59">
+
+```

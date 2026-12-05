@@ -1,0 +1,18 @@
+<!-- attach -->
+> Follow-ups: setting languageCode for Japanese sessions, mid-session prompt updates, and the larger voice library.
+
+Were these something that were not done before in the previous version of gemini live?
+
+---
+
+Set languageCode ja-JP for Japanese sessions, and then we can continue with the mid-session prompt, while the voice list will need to be tested, we can defer that
+
+---
+
+<!-- attach -->
+> A trade-off for you to decide on: the in-place switch can only change the prompt. The voice and languageCode stay as they were when the call started. So:
+> 
+> - A call switched EN → JA mid-call never gets ja-JP.
+> - A call switched JA → EN keeps ja-JP while speaking English.
+
+What's the trade off? and when you said switching, did you mean by using the switch in the sessions? settings? or language switching to a different language?

@@ -3,7 +3,7 @@
   "checkpoint_id": "01M93ZBXYN6DVD64KFG36XVX27",
   "strategy": "manual-commit",
   "branch": "feat/gemini-4-live",
-  "checkpoints_count": 2,
+  "checkpoints_count": 6,
   "files_touched": [
     "AGENTS.md",
     "README.md",
@@ -23,25 +23,32 @@
       "compact_transcript": "/0/transcript.jsonl",
       "content_hash": "/0/content_hash.txt",
       "prompt": "/0/prompt.txt"
+    },
+    {
+      "metadata": "/1/metadata.json",
+      "transcript": "/1/full.jsonl",
+      "compact_transcript": "/1/transcript.jsonl",
+      "content_hash": "/1/content_hash.txt",
+      "prompt": "/1/prompt.txt"
     }
   ],
   "token_usage": {
-    "input_tokens": 140,
-    "cache_creation_tokens": 262251,
-    "cache_read_tokens": 14050579,
-    "output_tokens": 35377,
-    "api_call_count": 67
+    "input_tokens": 266,
+    "cache_creation_tokens": 501413,
+    "cache_read_tokens": 26560563,
+    "output_tokens": 68016,
+    "api_call_count": 127
   },
   "redaction": {
-    "replacements": 381,
+    "replacements": 1229,
     "layers": {
       "betterleaks": 0,
       "connection_string": 0,
       "credential_key": 0,
-      "credential_value": 14,
+      "credential_value": 60,
       "credentialed_uri": 0,
-      "entropy": 398,
-      "key_context": 3,
+      "entropy": 1264,
+      "key_context": 9,
       "provider_token": 0,
       "shell_stdin": 0
     }

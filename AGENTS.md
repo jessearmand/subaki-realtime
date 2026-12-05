@@ -55,7 +55,7 @@ Secrets live in **fnox** (`fnox.toml`, OS keychain-backed): `ELEVENLABS_API_KEY`
 | OPENAI | `openai` | WebRTC, `/api/openai/token` | `prompt` (+ transcription hint) | `use-openai-session`, `openai-agent`, `config/realtime-models.json` |
 | OPENAI LIVE | `openai-live` | WebRTC; the server creates the session (`/api/openai-live/session`) and attaches a sideband | `voice` | `use-openai-live-session`, `live-connection`, `openai-live-agent`, `openai-live-voices`, `config/openai-live-voices.json` |
 | ELEVENLABS | `elevenlabs` | `@elevenlabs/react` (WebRTC) | `agent` | `use-realtime-session`, `elevenlabs-agent` |
-| GOOGLE | `gemini` | Browser WS (v1beta `BidiGenerateContentConstrained`, `gemini-4-live`), `/api/gemini/token` | `prompt` | `use-gemini-session`, `gemini-agent` |
+| GOOGLE | `gemini` | Browser WS (v1beta `BidiGenerateContentConstrained`, `gemini-4-live`), `/api/gemini/token` | `prompt` | `use-gemini-session`, `gemini-agent`, `config/realtime-models.json` |
 | MISTRAL | `cascade` | STT → LM → TTS turns, `/api/{stt,llm,tts}` + STT proxy | none | `cascade-provider` skill |
 | FAL.AI | `fal` | Browser WS, `/api/fal/token` | none | `fal-personaplex-provider` skill |
 | KYUTAI | `moshi` | Local WS :8998 | none | `kyutai-local-provider` skill |

@@ -1,7 +1,11 @@
 // Sample data ported from the design bundle (screens.jsx).
 // Single source of truth for personas, providers, tools and the mock transcript.
 
-import { ELEVENLABS_TTS_MODEL, OPENAI_REALTIME_MODEL } from "@/lib/realtime/realtime-model-config";
+import {
+  ELEVENLABS_TTS_MODEL,
+  GEMINI_LIVE_MODEL,
+  OPENAI_REALTIME_MODEL,
+} from "@/lib/realtime/realtime-model-config";
 import type { Lang } from "@/lib/lang";
 
 /** The same manifestation voiced in Japanese — overrides the display fields. */
@@ -296,7 +300,7 @@ export const PROVIDERS: Provider[] = [
   {
     id: "gemini",
     name: "GOOGLE",
-    model: "gemini-4-live",
+    model: GEMINI_LIVE_MODEL,
     exec: "remote",
     note: "Lowest first-token latency. Video input.",
     engine: "gemini",

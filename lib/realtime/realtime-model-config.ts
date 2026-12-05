@@ -24,5 +24,8 @@ export const OPENAI_LIVE_SUMMARY_MODEL: string = catalog.openaiLive.summaryModel
 /** OpenAI input-audio transcription model paired with the realtime model. */
 export const OPENAI_TRANSCRIPTION_MODEL: string = catalog.openai.transcriptionModel;
 
+/** Gemini Live model for the setup message (gemini-agent.ts) and the Providers UI label. */
+export const GEMINI_LIVE_MODEL: string = catalog.gemini.model;
+
 /** TTS model of the ElevenLabs platform agents, per session language. */
 export const ELEVENLABS_TTS_MODEL: Record<Lang, string> = catalog.elevenlabs.ttsModel;

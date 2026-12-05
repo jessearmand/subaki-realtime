@@ -32,6 +32,17 @@ function tokenName(body: string): string | null {
   }
 }
 
+/** Google's error envelope is `{ error: { code, message, status } }`; keep the message short for a caption. */
+function googleErrorMessage(body: string): string | null {
+  try {
+    const parsed: unknown = JSON.parse(body);
+    const message = (parsed as { error?: { message?: unknown } } | null)?.error?.message;
+    return typeof message === "string" && message ? message.slice(0, 160) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(): Promise<Response> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -63,9 +74,15 @@ export async function POST(): Promise<Response> {
 
   const text = await upstream.text();
   if (!upstream.ok) {
-    // Surface Google's status + body (it doesn't contain our key) for debugging.
+    // Google's message goes into `error`, which the client shows as the call
+    // caption; status + raw body (no key material) stay for DevTools.
+    const reason = googleErrorMessage(text);
     return Response.json(
-      { error: "Gemini auth-token mint failed", status: upstream.status, detail: text },
+      {
+        error: `Gemini auth-token mint failed (HTTP ${upstream.status}${reason ? `: ${reason}` : ""})`,
+        status: upstream.status,
+        detail: text,
+      },
       { status: 502 },
     );
   }

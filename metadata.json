@@ -1,0 +1,49 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M93ZBXYN6DVD64KFG36XVX27",
+  "strategy": "manual-commit",
+  "branch": "feat/gemini-4-live",
+  "checkpoints_count": 2,
+  "files_touched": [
+    "AGENTS.md",
+    "README.md",
+    "components/tsubaki/routing-notice.tsx",
+    "hooks/use-session-routing.ts",
+    "lib/data.ts",
+    "lib/i18n.ts",
+    "lib/realtime/gemini-agent.ts",
+    "lib/realtime/types.ts",
+    "lib/realtime/use-gemini-session.ts",
+    "lib/realtime/use-realtime-session.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 140,
+    "cache_creation_tokens": 262251,
+    "cache_read_tokens": 14050579,
+    "output_tokens": 35377,
+    "api_call_count": 67
+  },
+  "redaction": {
+    "replacements": 381,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 14,
+      "credentialed_uri": 0,
+      "entropy": 398,
+      "key_context": 3,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

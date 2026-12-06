@@ -29,6 +29,7 @@ import type { Lang } from "@/lib/lang";
 import type { CallState, SessionTurn } from "./types";
 import { createMicCapture, type MicCapture } from "./mic-capture";
 import { resolveGeminiAgent } from "./gemini-agent";
+import { languageSwitchNote } from "./japanese";
 import {
   base64Pcm16ToFloat32,
   calculateRms,
@@ -477,14 +478,17 @@ export function useGeminiSession(
   }, []);
 
   // Swap the prompt in place: the conversation, voice and connection carry on,
-  // and the next reply comes in the new language. Only the system instruction
+  // and the next reply comes in the new language. The new prompt also names the
+  // switch (languageSwitchNote): without it, the history in the old language
+  // wins over the new language rule. Only the system instruction
   // changes; speechConfig (voice, languageCode) stays as the call was set up.
   // Before setupComplete there is nothing to update, so the caller restarts.
   const switchLang = useCallback(
     (next: Lang) => {
       if (!streamingRef.current || wsRef.current?.readyState !== WebSocket.OPEN) return false;
       const agent = resolveGeminiAgent(callPersonaRef.current, next);
-      send({ contextUpdate: { systemInstruction: { parts: [{ text: agent.instructions }] } } });
+      const text = `${agent.instructions}\n\n${languageSwitchNote(next)}`;
+      send({ contextUpdate: { systemInstruction: { parts: [{ text }] } } });
       return true;
     },
     [send],

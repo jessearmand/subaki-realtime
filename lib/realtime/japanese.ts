@@ -2,11 +2,15 @@
 // Gemini Live native audio).
 //
 // None of these sessions has a language parameter — the model follows the
-// instructions and the opening turn. So a Japanese session is the same persona
-// (same voice, same English persona prompt) with two changes:
-//   1. a language rule appended to the instructions, and
-//   2. the opening direction swapped for one that elicits the persona's
-//      Japanese greeting.
+// instructions and the opening turn. The UI's language toggle decides the reply
+// language, not the language the user happens to speak, so every session gets a
+// language rule:
+//   - English: a rule to reply in English, appended to the persona prompt.
+//     Without it the model follows the user into another language, and a call
+//     switched mid-call from Japanese (Gemini's in-place contextUpdate) keeps
+//     answering in Japanese from its history.
+//   - Japanese: the Japanese rule, plus the opening direction swapped for one
+//     that elicits the persona's Japanese greeting.
 // (OpenAI additionally takes a transcription language hint — see openai-agent.ts.)
 //
 // ElevenLabs does NOT go through here: it routes Japanese to a dedicated JA
@@ -21,12 +25,18 @@ interface Localizable {
   firstMessage: string;
 }
 
-function languageRule(jaName?: string): string {
+const ENGLISH_RULE =
+  "Language: always converse in natural spoken English. Keep replying in English if the " +
+  "user speaks another language, or if earlier turns of this conversation were in another " +
+  "language, unless they explicitly ask you to switch.";
+
+function japaneseRule(jaName?: string): string {
   const name = jaName ? ` Say your own name in its Japanese form, ${jaName}.` : "";
   return (
     "Language: always converse in natural spoken Japanese (日本語), even though these " +
     "instructions are written in English. Keep replying in Japanese if the user speaks " +
-    "another language, unless they explicitly ask you to switch. Match the user's level of " +
+    "another language, or if earlier turns of this conversation were in another language, " +
+    "unless they explicitly ask you to switch. Match the user's level of " +
     "politeness." +
     name
   );
@@ -40,20 +50,38 @@ function greetingDirection(greet?: string): string {
     : "Greet me briefly in Japanese as a calm aspect of the ancient camellia spirit and ask how you can help.";
 }
 
+const LANGUAGE_NAME: Record<Lang, string> = { en: "English", ja: "Japanese (日本語)" };
+
 /**
- * Apply the session language to a resolved agent config. English is the
- * identity; Japanese appends the language rule and swaps the opening direction.
+ * Appended to the instructions when a live call changes language in place
+ * (Gemini's contextUpdate). The language rule alone isn't enough there: after a
+ * few turns in the old language, the history outweighs it and the model keeps
+ * answering in the old language. Naming the switch fixes that.
+ */
+export function languageSwitchNote(lang: Lang): string {
+  const name = LANGUAGE_NAME[lang];
+  return (
+    `The user has just switched this conversation to ${name}. Earlier turns may be in ` +
+    `another language; from your next reply on, speak only ${name}, whatever language the ` +
+    "user uses."
+  );
+}
+
+/**
+ * Apply the session language to a resolved agent config. English appends the
+ * English rule; Japanese appends the Japanese rule and swaps the opening
+ * direction.
  */
 export function localizeAgent<T extends Localizable>(
   agent: T,
   personaId: string | undefined,
   lang: Lang,
 ): T {
-  if (lang !== "ja") return agent;
+  if (lang !== "ja") return { ...agent, instructions: `${agent.instructions}\n\n${ENGLISH_RULE}` };
   const ja = PERSONAS.find((p) => p.id === personaId)?.ja;
   return {
     ...agent,
-    instructions: `${agent.instructions}\n\n${languageRule(ja?.name)}`,
+    instructions: `${agent.instructions}\n\n${japaneseRule(ja?.name)}`,
     firstMessage: greetingDirection(ja?.greet),
   };
 }

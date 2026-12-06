@@ -75,13 +75,13 @@ export async function POST(): Promise<Response> {
   const text = await upstream.text();
   if (!upstream.ok) {
     // Google's message goes into `error`, which the client shows as the call
-    // caption; status + raw body (no key material) stay for DevTools.
+    // caption. The raw body stays server-side: it can name the Cloud project,
+    // quotas and restricted services, and the client never reads it.
     const reason = googleErrorMessage(text);
     return Response.json(
       {
         error: `Gemini auth-token mint failed (HTTP ${upstream.status}${reason ? `: ${reason}` : ""})`,
         status: upstream.status,
-        detail: text,
       },
       { status: 502 },
     );

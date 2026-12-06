@@ -1,0 +1,13 @@
+Fetch the latest review from claude bot, what is this about:
+
+
+```
+One observation, not a blocker. The mint route returns Google's raw response body as detail on failure. That is fine for a dev-only environment, but trim it before any production deployment.
+```
+
+---
+
+Yes remove it, and I'm not sure about this comment
+https://github.com/jessearmand/subaki-realtime/pull/34/changes#r4813256904
+
+The behavior that I want is the toggle switch should control the language that the model is responding with. I have tested that when I spoke in English, the model respond in Japanese because the toggle is switched to Japanese

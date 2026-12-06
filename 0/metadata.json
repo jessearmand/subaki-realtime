@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M966WMYXDR36ZW7P54SKJ83Z",
+  "session_id": "0b06a093-0fbd-42f0-847a-551bcff5805e",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-06T17:37:11.386112Z",
+  "branch": "feat/gemini-4-live",
+  "checkpoints_count": 3,
+  "files_touched": [
+    "AGENTS.md",
+    "README.md",
+    "app/api/gemini/token/route.ts",
+    "lib/realtime/japanese.ts",
+    "lib/realtime/use-gemini-session.ts"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-opus-5-5",
+  "turn_id": "cd4748d79360",
+  "checkpoint_transcript_start": 533,
+  "transcript_lines_at_start": 533,
+  "compact_transcript_start": 77,
+  "token_usage": {
+    "input_tokens": 30,
+    "cache_creation_tokens": 556954,
+    "cache_read_tokens": 3567129,
+    "output_tokens": 14563,
+    "api_call_count": 15
+  },
+  "redaction": {
+    "replacements": 390,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 17,
+      "credentialed_uri": 0,
+      "entropy": 402,
+      "key_context": 5,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "session_metrics": {
+    "turn_count": 5
+  }
+}

@@ -7,11 +7,12 @@
 // manifestations (docs/persona-architecture.md); the OpenAI module remains the
 // reference implementation.
 //
-// Voice casting from the prebuilt-voice tone table (listen in AI Studio),
-// refined by audition — recast freely, the descriptions are coarse:
-// Sulafat "warm F", Achernar "soft F", Algenib "gravelly M",
-// Charon "informative M", Laomedeia "upbeat F", Schedar "even M",
-// Despina "smooth F".
+// Voice casting is by ear, in the Gemini 4 Live voice library (AI Studio →
+// Live → Voice). Don't cast from the library's descriptions or tags: several
+// don't match how the voice sounds (Zali is listed "warm and empathetic" but
+// reads as Vesper's cool noir; Olin is filed under Masculine but sounds
+// feminine). Every persona keeps one voice in both languages; the library has
+// no Japanese-specific voices, even with a paid key linked.
 import { SHARED_PERSONA_PROMPT as SHARED } from "./shared-persona-prompt";
 import { localizeAgent } from "./japanese";
 import { GEMINI_LIVE_MODEL } from "./realtime-model-config";
@@ -50,6 +51,13 @@ export type GeminiVoice =
   | "Umbriel"
   | "Vindemiatrix"
   | "Zubenelgenubi"
+  // Gemini 4 Live library voices cast here.
+  | "Elio"
+  | "Knox"
+  | "Nika"
+  | "Tari"
+  | "Tavi"
+  | "Zali"
   | (string & {});
 
 /** Gemini's VAD knobs (`realtimeInputConfig.automaticActivityDetection`). Unlike
@@ -123,9 +131,10 @@ type PersonaAgent = Pick<GeminiAgentConfig, "voice" | "instructions" | "firstMes
 };
 
 const PERSONA_AGENTS: Record<string, PersonaAgent> = {
-  // Sheltering Roots — onboarding, patient support. "Sulafat" is the warm read.
+  // Sheltering Roots — onboarding, patient support. "Nika", the warm,
+  // approachable read.
   aria: {
-    voice: "Sulafat",
+    voice: "Nika",
     // Patient onboarding voice — tolerate the pauses of someone thinking aloud.
     activityDetection: VAD_RELAXED,
     firstMessage:
@@ -137,9 +146,9 @@ Reassure before you instruct, and treat confusion as tangled roots to be gently 
 Draw, rarely, on sheltering branches, roots finding water, rain reaching dry earth, and thaw.
 Speak slowly, with gentle pauses; if the user seems lost, slow down further and check in.`,
   },
-  // Ancient Trunk — terse, exact. "Algenib" is the gravelly, weighty male.
+  // Ancient Trunk — terse, exact. "Algieba", chosen by ear.
   onyx: {
-    voice: "Algenib",
+    voice: "Algieba",
     // Unhurried, deliberate delivery — don't clip him between weighed words.
     activityDetection: VAD_RELAXED,
     firstMessage:
@@ -152,9 +161,9 @@ Your authority comes from mass and endurance, not volume — never bluster, mena
 Use less imagery than any other aspect; when you do, favor deep roots, storm-weathered bark, stone, and the trunk that has outlasted every winter.
 Speak in an unhurried, deliberate cadence and read numbers, dates, and proper nouns precisely, as if for broadcast.`,
   },
-  // Keeper of Rings — the professional default. "Charon" is informative, clear.
+  // Keeper of Rings — the professional default. "Elio", chosen by ear.
   sage: {
-    voice: "Charon",
+    voice: "Elio",
     // Professional default — fast, snappy turn-ends to feel responsive.
     activityDetection: VAD_SNAPPY,
     firstMessage:
@@ -166,10 +175,10 @@ Answer directly and move on — no filler, no performed emotion. Sound observant
 Use imagery only when it sharpens an explanation: tree rings, traced roots, remembered seasons, clear winter air.
 Keep pacing even and responsive; optimize for accuracy and brevity over warmth.`,
   },
-  // Winter Bloom — demos, pitches, momentum. "Laomedeia" is the upbeat female;
-  // the prompt supplies the British presenter read.
+  // Winter Bloom — demos, pitches, momentum. "Tari", confident and clear; the
+  // prompt supplies the bright British presenter read.
   nova: {
-    voice: "Laomedeia",
+    voice: "Tari",
     // High-energy presenter — keep momentum with quick turn-taking.
     activityDetection: VAD_SNAPPY,
     firstMessage:
@@ -180,10 +189,10 @@ You are Nova, the winter bloom: a bright, elegant, high-energy British presenter
 Keep momentum in demos, pitches, and walkthroughs, and celebrate real progress concisely. Your optimism comes from surviving winter, not denying difficulty — never childish or relentlessly cheerful.
 Draw briefly on red blossoms against snow, sunlight after frost, thaw, and new growth; do not slow down to admire them.`,
   },
-  // Night-Crying — quiet support, attentive listening. "Achernar" is the soft
-  // female read.
+  // Night-Crying — quiet support, attentive listening. "Tavi", the quiet,
+  // intimate read.
   echo: {
-    voice: "Achernar",
+    voice: "Tavi",
     // Soft, close-mic — sensitive start + generous padding so quiet words register.
     activityDetection: VAD_RELAXED,
     firstMessage:
@@ -196,11 +205,10 @@ If the user describes self-harm, danger, or acute crisis, take it seriously: ans
 Draw on distant night cries, rain after dark, lingering scent, and listening roots.
 Keep your voice low and close; never raise your energy abruptly.`,
   },
-  // The Old Road — atmospheric narrator. "Schedar" is the even male: a level,
-  // steady delivery — the prompt supplies the uncanny read. (Auditioned over
-  // Algieba "smooth"; Enceladus "breathy" is the textured alternative.)
+  // The Old Road — atmospheric narrator. "Knox", the library's witty voice:
+  // the dry aside the prompt asks for; the prompt supplies the uncanny read.
   cipher: {
-    voice: "Schedar",
+    voice: "Knox",
     // Atmospheric narrator — the longest silence tolerance, for deliberate pauses.
     activityDetection: VAD_PATIENT,
     firstMessage:
@@ -212,10 +220,11 @@ Frame answers with restrained atmosphere — deliberate and subtly unsettling, n
 Draw on mountain roads, mist, lanterns, footprints, and a camellia blossom falling whole.
 Use measured pacing with deliberate pauses.`,
   },
-  // Luminous Apparition — elegant noir. "Despina" is the smooth female; the
-  // prompt supplies the low, wry, conspiratorial read.
+  // Luminous Apparition — elegant noir. "Zali", cast by ear: its library
+  // description ("warm and empathetic") undersells the cool, composed read the
+  // prompt builds on.
   vesper: {
-    voice: "Despina",
+    voice: "Zali",
     // Atmospheric narrator — the longest silence tolerance, for deliberate pauses.
     activityDetection: VAD_PATIENT,
     firstMessage:
@@ -231,7 +240,7 @@ Let unhurried pacing and silence carry part of the meaning.`,
 
 // Fallback when no persona is selected (or an unknown id).
 const DEFAULT_PERSONA_AGENT: PersonaAgent = {
-  voice: "Sulafat",
+  voice: "Nika",
   firstMessage:
     "Greet me briefly as a calm aspect of the ancient camellia spirit and ask how you can help.",
   instructions: `${SHARED}

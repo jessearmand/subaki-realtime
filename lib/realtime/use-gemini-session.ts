@@ -3,10 +3,10 @@
 // Real Gemini Live voice engine over a DIRECT browser→Google WebSocket.
 //
 // Architecture (no relay server, mirrors use-xai-session): mint a single-use
-// ephemeral auth token at /api/gemini/token, then open the v1alpha
+// ephemeral auth token at /api/gemini/token, then open the v1beta
 // `BidiGenerateContentConstrained` WebSocket with `?access_token=<token>`
-// (ephemeral tokens are v1alpha-only; the raw-key v1beta endpoint would expose
-// GEMINI_API_KEY). We own the whole audio pipeline: mic → PCM16 →
+// (tokens only work on the Constrained endpoint; the plain `BidiGenerateContent`
+// one needs the raw GEMINI_API_KEY). We own the whole audio pipeline: mic → PCM16 →
 // `realtimeInput.audio`; inbound `serverContent.modelTurn` inlineData → PCM16 →
 // AudioBuffer playback. Barge-in is server-VAD driven (`serverContent.interrupted`
 // → stop playback).
@@ -29,6 +29,7 @@ import type { Lang } from "@/lib/lang";
 import type { CallState, SessionTurn } from "./types";
 import { createMicCapture, type MicCapture } from "./mic-capture";
 import { resolveGeminiAgent } from "./gemini-agent";
+import { languageSwitchNote } from "./japanese";
 import {
   base64Pcm16ToFloat32,
   calculateRms,
@@ -38,7 +39,7 @@ import {
 } from "./xai-audio";
 
 const REALTIME_URL =
-  "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContentConstrained";
+  "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained";
 // Gemini Live always emits 24 kHz PCM16 regardless of the input rate.
 const OUTPUT_RATE = 24_000;
 const CHUNK_MS = 100;
@@ -51,6 +52,11 @@ export interface GeminiSession {
   start: () => void;
   stop: () => void;
   interrupt: () => void;
+  /**
+   * Re-point a connected call at another language without reconnecting
+   * (Gemini 4 Live `contextUpdate`). False when there is no connected call.
+   */
+  switchLang: (lang: Lang) => boolean;
   setMuted: (muted: boolean) => void;
   getInputVolume: () => number;
   getOutputVolume: () => number;
@@ -107,6 +113,11 @@ export function useGeminiSession(
   // Latest selected persona, read at start() time (avoids stale closures).
   const personaRef = useRef(persona);
   personaRef.current = persona;
+  // The persona the live call was set up with. A persona can be picked while a
+  // call runs (the call keeps its voice), so switchLang resolves from this, not
+  // from the current selection: otherwise it would send another persona's
+  // prompt over this call's voice.
+  const callPersonaRef = useRef<string | undefined>(undefined);
   // Read at start(): the session language picks the prompt/greeting variant.
   const langRef = useRef(lang);
   langRef.current = lang;
@@ -302,7 +313,8 @@ export function useGeminiSession(
 
       // 3) Resolve the active persona's agent config, then open the WS
       //    (the ephemeral token rides the access_token query param).
-      const agent = resolveGeminiAgent(personaRef.current?.id, langRef.current);
+      callPersonaRef.current = personaRef.current?.id;
+      const agent = resolveGeminiAgent(callPersonaRef.current, langRef.current);
       const ws = new WebSocket(`${REALTIME_URL}?access_token=${encodeURIComponent(token)}`);
       wsRef.current = ws;
 
@@ -316,6 +328,7 @@ export function useGeminiSession(
               responseModalities: ["AUDIO"],
               speechConfig: {
                 voiceConfig: { prebuiltVoiceConfig: { voiceName: agent.voice } },
+                ...(agent.languageCode ? { languageCode: agent.languageCode } : {}),
               },
             },
             systemInstruction: { parts: [{ text: agent.instructions }] },
@@ -341,8 +354,9 @@ export function useGeminiSession(
           }
           setCallState("listening");
           setCaption("listening…");
-          // Prompt an opening line so the agent speaks first (realtimeInput
-          // text is the only in-conversation text channel on Gemini Live).
+          // Prompt an opening line so the agent speaks first. realtimeInput text
+          // is the streaming user-turn channel; clientContent is reserved for
+          // seeding history (e.g. a continued call, still pending).
           send({ realtimeInput: { text: agent.firstMessage } });
           return;
         }
@@ -463,6 +477,23 @@ export function useGeminiSession(
     interruptTimerRef.current = setTimeout(() => setCallState("listening"), 600);
   }, []);
 
+  // Swap the prompt in place: the conversation, voice and connection carry on,
+  // and the next reply comes in the new language. The new prompt also names the
+  // switch (languageSwitchNote): without it, the history in the old language
+  // wins over the new language rule. Only the system instruction
+  // changes; speechConfig (voice, languageCode) stays as the call was set up.
+  // Before setupComplete there is nothing to update, so the caller restarts.
+  const switchLang = useCallback(
+    (next: Lang) => {
+      if (!streamingRef.current || wsRef.current?.readyState !== WebSocket.OPEN) return false;
+      const agent = resolveGeminiAgent(callPersonaRef.current, next);
+      const text = `${agent.instructions}\n\n${languageSwitchNote(next)}`;
+      send({ contextUpdate: { systemInstruction: { parts: [{ text }] } } });
+      return true;
+    },
+    [send],
+  );
+
   const setMuted = useCallback((muted: boolean) => {
     mutedRef.current = muted;
     if (muted) inputRmsRef.current = 0;
@@ -497,10 +528,22 @@ export function useGeminiSession(
       start,
       stop,
       interrupt,
+      switchLang,
       setMuted,
       getInputVolume,
       getOutputVolume,
     }),
-    [callState, turns, caption, start, stop, interrupt, setMuted, getInputVolume, getOutputVolume],
+    [
+      callState,
+      turns,
+      caption,
+      start,
+      stop,
+      interrupt,
+      switchLang,
+      setMuted,
+      getInputVolume,
+      getOutputVolume,
+    ],
   );
 }

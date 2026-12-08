@@ -1,5 +1,6 @@
 // Shared realtime types + small mapping helpers used across providers.
 
+import type { Lang } from "@/lib/lang";
 import type { AgentState } from "@/components/ui/orb";
 import type { AgentState as BarState } from "@/components/ui/bar-visualizer";
 
@@ -26,6 +27,12 @@ export interface SessionApi {
   start: () => void;
   hangup: () => void;
   interrupt: () => void;
+  /**
+   * Move the live call to another language without hanging up. True when the
+   * engine did it in place; false means the caller must restart the session
+   * (every engine but Gemini, and any call not yet connected).
+   */
+  switchLang: (lang: Lang) => boolean;
   /** End the user's turn now (half-duplex cascade STT). No-op on full-duplex engines. */
   sendTurn: () => void;
   /** Whether this engine has a manual end-of-turn (only the cascade STT does). */

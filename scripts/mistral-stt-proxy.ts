@@ -42,11 +42,19 @@ interface ProxyData {
   apiKey: string;
 }
 
-function originHost(origin: string): string | null {
+function originHostname(origin: string): string | null {
   try {
-    return new URL(origin).host;
+    return new URL(origin).hostname;
   } catch {
     return null; // "null" or garbage: never the page's own host
+  }
+}
+
+function hostnameOf(host: string): string | null {
+  try {
+    return new URL(`http://${host}`).hostname;
+  } catch {
+    return null;
   }
 }
 
@@ -60,9 +68,10 @@ const server = Bun.serve<ProxyData, undefined>({
     }
     // A browser always sends Origin on a WebSocket upgrade: refuse a page on
     // another site, so the socket never depends on the Access cookie's SameSite.
+    // Hostnames only: in dev the page is localhost:3000 and the proxy :3001.
     const origin = req.headers.get("origin");
     const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-    if (origin && host && originHost(origin) !== host) {
+    if (origin && host && originHostname(origin) !== hostnameOf(host)) {
       return new Response("Cross-site WebSocket refused.", { status: 403 });
     }
     const user = await requireIdentity(req);

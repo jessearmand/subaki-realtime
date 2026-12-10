@@ -22,6 +22,7 @@ export interface User extends Identity {
 }
 
 const ACCESS_HEADER = "cf-access-jwt-assertion";
+let warnedDev = false;
 
 function refuse(error: string, status: number): Response {
   return Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
@@ -35,7 +36,15 @@ export async function requireIdentity(req: Request): Promise<Identity | Response
     return refuse("Sign-in is misconfigured on the server.", 503);
   }
   if (setting.state === "off") {
-    return devIdentityOrRefuse() ?? refuse("Sign-in is not configured on the server.", 503);
+    const dev = devIdentityOrRefuse();
+    if (!dev) return refuse("Sign-in is not configured on the server.", 503);
+    if (!warnedDev) {
+      warnedDev = true;
+      console.warn(
+        "[auth] No Access settings: every request is the local dev user (an owner). Don't expose this server.",
+      );
+    }
+    return dev;
   }
   const claims = await verifyAccessJwt(req.headers.get(ACCESS_HEADER), setting.config);
   if (!claims) return refuse("Sign in first.", 401);

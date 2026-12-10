@@ -11,7 +11,7 @@
 // that every device gets the account's id.
 
 import { MEMORY_USER_ID_PREFIX, isMemoryUserId } from "@/lib/memory/ids";
-import { readRecord, writeRecord } from "@/lib/storage/records";
+import { readRecord, withRecordLock, writeRecord } from "@/lib/storage/records";
 
 export interface AccountRecord {
   v: 1;
@@ -75,11 +75,14 @@ export async function adoptVisitorId(
   recordId: string,
   visitorId: string,
 ): Promise<AccountRecord | null> {
-  // Read the disk, not the cache: another process may have adopted already.
-  cache.delete(recordId);
-  const next = adopt(await loadAccount(recordId), visitorId);
-  if (!next) return null;
-  await writeRecord("accounts", recordId, next);
-  cache.set(recordId, next);
-  return next;
+  // One adopt at a time per account, so two browsers racing can't both win.
+  return withRecordLock("accounts", recordId, async () => {
+    // Read the disk, not the cache.
+    cache.delete(recordId);
+    const next = adopt(await loadAccount(recordId), visitorId);
+    if (!next) return null;
+    await writeRecord("accounts", recordId, next);
+    cache.set(recordId, next);
+    return next;
+  });
 }

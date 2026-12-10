@@ -8,7 +8,7 @@
 // Reads are cached for a short while, so a key saved by the Next server
 // reaches the STT proxy (a separate process) within CACHE_MS.
 
-import { readRecord, writeRecord } from "@/lib/storage/records";
+import { readRecord, withRecordLock, writeRecord } from "@/lib/storage/records";
 import { masterKey, open, seal, type Sealed } from "./crypto";
 import type { ProviderId } from "./providers";
 
@@ -80,7 +80,18 @@ export async function writeSecret(
 ): Promise<number | undefined> {
   const key = masterKey();
   if (!key) throw new Error("TSUBAKI_MASTER_KEY is not set on the server.");
-  // Read through to the disk so a write never drops another process's change.
+  // One write at a time per record: a Firecrawl refresh and a Settings save
+  // would otherwise each write back a record without the other's change.
+  return withRecordLock("keys", recordId, () => writeLocked(recordId, name, plain, key));
+}
+
+async function writeLocked(
+  recordId: string,
+  name: SecretName,
+  plain: string | null,
+  key: Buffer,
+): Promise<number | undefined> {
+  // Read through to the disk, not the cache.
   cache.delete(recordId);
   const record = await load(recordId);
   const secrets = { ...record.secrets };

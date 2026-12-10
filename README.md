@@ -78,7 +78,9 @@ AES-256-GCM under `TSUBAKI_MASTER_KEY` on the Archil disk (`lib/keys/`). The
 page only ever sees each key's state. A route uses your own key first; only
 an owner (`TSUBAKI_OWNER_EMAILS`, and the dev user) falls back to the fnox
 keys. If you lose the master key, the saved keys can't be read: type them
-again. `MEM0_API_KEY`, `ARCHIL_API_KEY` and `FAL_API_KEY` stay server keys.
+again. A removed or replaced key can keep working on the STT proxy for up to
+30 s, until its read cache expires. `MEM0_API_KEY`, `ARCHIL_API_KEY` and
+`FAL_API_KEY` stay server keys.
 
 Other scripts:
 

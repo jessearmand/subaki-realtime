@@ -42,6 +42,14 @@ interface ProxyData {
   apiKey: string;
 }
 
+function originHost(origin: string): string | null {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return null; // "null" or garbage: never the page's own host
+  }
+}
+
 const server = Bun.serve<ProxyData, undefined>({
   port: PORT,
   hostname: HOST,
@@ -49,6 +57,13 @@ const server = Bun.serve<ProxyData, undefined>({
     const url = new URL(req.url);
     if (url.pathname === "/health") {
       return new Response("ok", { status: 200 });
+    }
+    // A browser always sends Origin on a WebSocket upgrade: refuse a page on
+    // another site, so the socket never depends on the Access cookie's SameSite.
+    const origin = req.headers.get("origin");
+    const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+    if (origin && host && originHost(origin) !== host) {
+      return new Response("Cross-site WebSocket refused.", { status: 403 });
     }
     const user = await requireIdentity(req);
     if (user instanceof Response) return user;

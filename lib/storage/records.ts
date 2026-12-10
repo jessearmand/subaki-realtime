@@ -42,6 +42,28 @@ export async function readRecord<T>(kind: RecordKind, recordId: string): Promise
   }
 }
 
+const locks = new Map<string, Promise<unknown>>();
+
+/**
+ * Run `fn` after every earlier `withRecordLock` call on the same record has
+ * finished, so a read-change-write in this process never drops another one's
+ * change. Only the Next server writes records; the STT proxy only reads.
+ */
+export function withRecordLock<T>(
+  kind: RecordKind,
+  recordId: string,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const key = `${kind}:${recordId}`;
+  const run = (locks.get(key) ?? Promise.resolve()).catch(() => undefined).then(fn);
+  const settled = run.catch(() => undefined);
+  locks.set(key, settled);
+  void settled.then(() => {
+    if (locks.get(key) === settled) locks.delete(key);
+  });
+  return run;
+}
+
 export async function writeRecord(
   kind: RecordKind,
   recordId: string,

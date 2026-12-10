@@ -65,3 +65,14 @@ describe("resolveKey", () => {
     expect(await resolveEnvKey("FAL_API_KEY", guest)).toBeUndefined();
   });
 });
+
+describe("concurrent writes", () => {
+  test("two saves to one record both survive", async () => {
+    await Promise.all([
+      writeSecret("sub:race", "openai", "sk-1"),
+      writeSecret("sub:race", "firecrawl-oauth", "{}"),
+    ]);
+    expect(await readSecret("sub:race", "openai")).toBe("sk-1");
+    expect(await readSecret("sub:race", "firecrawl-oauth")).toBe("{}");
+  });
+});

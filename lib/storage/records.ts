@@ -2,6 +2,7 @@
 //
 //   <root>/accounts/<hash>.json   the account (lib/auth/account.ts)
 //   <root>/keys/<hash>.json       sealed provider keys (lib/keys/store.ts)
+//   <root>/visitors/<hash>.json   which account a visitor id belongs to
 //
 // <hash> is a SHA-256 of the user's record id, so no name, email or Access
 // subject reaches the disk. Without ARCHIL_API_KEY the records live in this
@@ -10,7 +11,7 @@
 import { createHash } from "node:crypto";
 import { ARCHIL_ROOT, archilConfigured, archilDisk, isNotFound } from "./archil";
 
-export type RecordKind = "accounts" | "keys";
+export type RecordKind = "accounts" | "keys" | "visitors";
 
 const memory = new Map<string, string>();
 
@@ -64,10 +65,10 @@ export function withRecordLock<T>(
   return run;
 }
 
-export async function writeRecord(
+export async function writeRecord<T = unknown>(
   kind: RecordKind,
   recordId: string,
-  value: unknown,
+  value: T,
 ): Promise<void> {
   const key = recordKey(kind, recordId);
   const text = JSON.stringify(value);

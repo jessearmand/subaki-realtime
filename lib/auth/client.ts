@@ -30,7 +30,7 @@ async function run(): Promise<AccountSync | null> {
   let account = await readJson<AccountInfo>(res);
   if (!account) return null;
 
-  if (!account.adopted && existing && existing !== account.visitorId) {
+  if (account.owner && !account.adopted && existing && existing !== account.visitorId) {
     const adopt = await fetch("/api/account/adopt", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

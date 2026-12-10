@@ -9,6 +9,11 @@
 // browser that signs in with an id it already holds (the one its history is
 // under) gives that id to the account, once (POST /api/account/adopt). After
 // that every device gets the account's id.
+//
+// Every id an account holds is reserved to it (records.ts "visitors"), so a
+// browser that last held someone else's account id can't hand that id, and
+// that person's history, to another account. Only owners adopt at all: the
+// history from before sign-in existed is the owner's.
 
 import { MEMORY_USER_ID_PREFIX, isMemoryUserId } from "@/lib/memory/ids";
 import { readRecord, withRecordLock, writeRecord } from "@/lib/storage/records";
@@ -45,10 +50,15 @@ export function adopt(
   return { ...account, visitorId, adopted: true, adoptedAt: now };
 }
 
+interface VisitorReservation {
+  recordId: string;
+}
+
 async function loadOrCreate(recordId: string): Promise<AccountRecord> {
   const stored = await readRecord<AccountRecord>("accounts", recordId);
   if (stored && isMemoryUserId(stored.visitorId)) return stored;
   const created = newAccount();
+  await writeRecord<VisitorReservation>("visitors", created.visitorId, { recordId });
   await writeRecord("accounts", recordId, created);
   return created;
 }
@@ -70,19 +80,28 @@ export async function loadAccount(recordId: string): Promise<AccountRecord> {
   return pending;
 }
 
-/** Give the account this browser's id. Null when the account already has one. */
+/**
+ * Give the account this browser's id. Null when the account already has one,
+ * or the id belongs to another account.
+ */
 export async function adoptVisitorId(
   recordId: string,
   visitorId: string,
 ): Promise<AccountRecord | null> {
-  // One adopt at a time per account, so two browsers racing can't both win.
-  return withRecordLock("accounts", recordId, async () => {
-    // Read the disk, not the cache.
-    cache.delete(recordId);
-    const next = adopt(await loadAccount(recordId), visitorId);
-    if (!next) return null;
-    await writeRecord("accounts", recordId, next);
-    cache.set(recordId, next);
-    return next;
-  });
+  // One adopt at a time per id and per account, so two browsers racing can't
+  // both win, and two accounts can't both take one id.
+  return withRecordLock("visitors", visitorId, () =>
+    withRecordLock("accounts", recordId, async () => {
+      const owner = await readRecord<VisitorReservation>("visitors", visitorId);
+      if (owner && owner.recordId !== recordId) return null;
+      // Read the disk, not the cache.
+      cache.delete(recordId);
+      const next = adopt(await loadAccount(recordId), visitorId);
+      if (!next) return null;
+      await writeRecord<VisitorReservation>("visitors", visitorId, { recordId });
+      await writeRecord("accounts", recordId, next);
+      cache.set(recordId, next);
+      return next;
+    }),
+  );
 }

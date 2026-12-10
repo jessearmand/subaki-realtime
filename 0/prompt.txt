@@ -1,0 +1,108 @@
+What's needed to run the app on the cloud that can be used everywhere and authenticated via an identity provider
+
+I'm thinking the identity provider to be used as a way for a single user to manage API keys, similar to Vercel's AI gateway, OpenRouter BYOK system
+
+There are few places this could be deployed:
+
+* Cloudflare 
+* Vercel
+* On this Mac or any machine connected via tailscale or cloudflare tunnel (this would make it easier to run local models via MLX or llama.cpp)
+
+
+Here's some suggestion about how this could be done
+
+
+```
+
+<pasted_content id="cc58">
+For Subaki, I’d use Vercel for a private preview, but a small long-running container for the first full deployment. Cloudflare Workers + Durable Objects is a good option if you want to build a stateful agent runtime. It’s not the lowest-effort way to host the repo you have today.
+
+The deciding factor isn’t voice latency. For most providers, audio already goes directly from the browser to the provider. Your host mostly serves the UI, creates sessions or mints short-lived credentials, and runs HTTP routes. The exceptions are what drive the hosting choice:
+Subaki component	What it means for deployment
+GPT-Live transcript capture	The Next.js route returns the SDP answer while a server-side WebSocket keeps recording, checkpoints to Archil, then runs the title/summary and mem0 ingest on close. It’s written for a process that can stay alive for the call. On Vercel, the browser’s voice could keep working while server-side capture stops. Session route (https://github.com/jessearmand/subaki-realtime/blob/main/app/api/openai-live/session/route.ts) · Capture code (https://github.com/jessearmand/subaki-realtime/blob/main/lib/conversations/live-capture.ts)
+Mistral cascade	The realtime STT proxy is a separate Bun.serve WebSocket server started by mise, not a Next.js route. Run it as a service in the container deployment, or port it to a platform-specific WebSocket handler. The LLM and TTS routes are ordinary HTTP; they don’t need that port. STT proxy (https://github.com/jessearmand/subaki-realtime/blob/main/scripts/mistral-stt-proxy.ts)
+Firecrawl and memory	Firecrawl tools for OpenAI Realtime already run on OpenAI’s side. The part you host is OAuth, which currently writes rotating credentials to .firecrawl/oauth.json. Move those to an encrypted persistent store, or use a persistent volume on a single host. Keep mem0 for extracted memories, Archil for call records, and ElevenLabs for voice for now. Archil is accessed over HTTPS, not mounted locally, but its Node SDK is externalized in Next.js, so I’d test it explicitly before relying on it in Workers. OAuth code (https://github.com/jessearmand/subaki-realtime/blob/main/lib/firecrawl/oauth.ts) · Next.js config (https://github.com/jessearmand/subaki-realtime/blob/main/next.config.ts)
+
+
+Where Vercel fits: It’s the easiest path for the existing Next.js UI and request/response routes. WebSockets are now generally available, but they still follow Function duration limits: 5 minutes on Hobby, 800 seconds normally on Pro, or up to 30 minutes in the extended beta. That doesn’t make the current fire-and-forget sideband durable. If you want Vercel-only initially, either leave GPT-Live history off or checkpoint transcript events from the browser’s existing data channel. The latter is useful for personal history, but gives up server-authoritative capture and can lose the last chunk if the tab disappears. WebSockets GA (https://vercel.com/changelog/websocket-support-is-now-generally-available) · Duration limits (https://vercel.com/docs/functions/limitations) · Browser transcript handler (https://github.com/jessearmand/subaki-realtime/blob/main/lib/realtime/use-openai-live-session.ts)
+
+Where Cloudflare fits: A Durable Object per active call could own the sideband, session state, and live updates; a Workflow could handle retries and post-call work separately. That’s a better fit than a bounded Function if Subaki itself will coordinate tools during the call. But it’s a port: Next.js runs through an adapter, the Bun proxy needs a Worker implementation or a container, and an outbound sideband keeps the Durable Object awake. Also, GPT-Live’s current client delegation has no tool backend wired up. I’d add the first real tool before choosing an agent framework. Next.js on Workers (https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/) · Durable Object WebSockets (https://developers.cloudflare.com/durable-objects/best-practices/websockets/) · Agents and Workflows (https://developers.cloudflare.com/agents/concepts/workflows/)
+
+What I’d ship first: Put Next.js and the Bun proxy behind one authenticated origin on a small VM/container host. Keep audio direct, keep the existing storage providers, and make finalize call → generate digest → ingest memory a retryable job keyed by call ID. Before exposing it, protect all session/token, history, memory, and tool routes, and derive the owner on the server rather than treating the current localStorage visitor ID as authentication. Keep the OIDC adapter replaceable, and keep the server key for GPT-Live until you’ve tested both session creation and sideband attach with a federated token. If you prefer managed containers, Cloud Run is viable, but design explicitly for CPU after the SDP response, instance shutdown, and its 60-minute inbound WebSocket request limit. Cloud Run WebSockets (https://docs.cloud.google.com/run/docs/triggering/websockets) · CPU allocation (https://docs.cloud.google.com/run/docs/configuring/billing-settings)
+
+My release test would be simple: run a long call, close the tab mid-call, and verify you still get a finalized transcript, title, and one memory ingest. That tests the part of Subaki the hosting decision actually affects.
+</pasted_content id="cc58">
+
+```
+
+---
+
+In that case cloudflare tunnel with access could be the most efficient approach at this point.
+
+What I would like to transition eventually is running a similar setup on the mac, but also to overcome the need to have a physical machine running. In that case, a VM would be better than cloudflare workers?
+
+Maybe slightly more lightweight, but still retain the ability to run custom weights via llama.cpp, unsloth or MLX, or Vercel AI gateway, OpenRouter, Tinker (which is already achieved now)
+
+---
+
+/html-plan I think we can start soon, but before that do we have everything in place or you'd need more configurations for me to setup the environment
+
+---
+
+<task-notification>
+<task-id>kfh89hdk1</task-id>
+<status>failed</status>
+<summary>MCP task kfh89hdk1 (plugin:chrome-devtools-mcp:chrome-devtools/take_screenshot) failed.</summary>
+<result>
+Task failed: Error: Page.captureScreenshot timed out. Increase the 'protocolTimeout' setting in launch/connect calls for a higher timeout if needed.
+</result>
+</task-notification>
+
+---
+
+1
+
+---
+
+Also publish the HTML document as an artifact
+
+---
+
+The implementation with cloudflare tunnel and access have been setup and run
+https://github.com/jessearmand/subaki-realtime/pull/35
+
+Do we have everything in place?
+
+---
+
+<bash-input>fnox exec -- bun scripts/elevenlabs/require-auth.ts --apply</bash-input><bash-stdout>changed  tsubaki-aria (agent_8701kzp5d9kde51b6waz8ae5nb6g): enable_auth false → true
+changed  tsubaki-onyx (agent_1201kzp5dbqee9a9pq7gndp22ev5): enable_auth false → true
+changed  tsubaki-sage (agent_9601kzp5ddn2em6s827hnn1xwswv): enable_auth false → true
+changed  tsubaki-nova (agent_6501kzp5dfhgeps9vj3tec0npxvm): enable_auth false → true
+changed  tsubaki-echo (REDACTED): enable_auth false → true
+changed  tsubaki-cipher (agent_5401kzp5dk2veh0anh8xgm0wa51k): enable_auth false → true
+changed  tsubaki-vesper (agent_5701kzp5dn4me4nt5vk1ya61kf48): enable_auth false → true
+changed  explorer (agent_0701ksfnj6kzfg2rq4gznfpjmfx4): enable_auth false → true
+changed  tsubaki-aria-ja (REDACTED): enable_auth false → true
+changed  tsubaki-onyx-ja (agent_0101m0ws50k8f5yvq13w1vnfewmj): enable_auth false → true
+changed  tsubaki-sage-ja (agent_5901m0ws5299ed18ay20rdz97zwa): enable_auth false → true
+changed  tsubaki-nova-ja (agent_8601m0ws53vqevptfz83rhfzj9wj): enable_auth false → true
+changed  tsubaki-echo-ja (agent_8701m0ws55jzfff8stqz47gb4rj4): enable_auth false → true
+changed  tsubaki-cipher-ja (agent_7101m0ws5795fqa8fq1zk7bjew9t): enable_auth false → true
+changed  tsubaki-vesper-ja (agent_0001m0ws5960ehtr2fxpnrgwvfhx): enable_auth false → true
+changed  explorer-ja (agent_2201m8kfc2yrfpavs74pqrgsp5g8): enable_auth false → true
+
+16 agent(s) changed.
+
+~/Develop/realtime-persona claude/project-thread-e4v3va *5 !1      40s 01:26:12</bash-stdout><bash-stderr></bash-stderr>
+
+---
+
+<!-- attach -->
+> I could not confirm the token route mints against the now-protected agents: the dev server on :3000 has been stopped since my last check, and the tunnel origin on :3100 needs your Access login. Please make one ElevenLabs call through tsubaki.kikaigo.dev to confirm it connects; if it fails at connect, the token route is where to look.
+
+I did all this, now what do you mean by saving keys? what keys?
+
+---
+
+I see, we can commit the fnox.toml, and I think saving keys is not needed for running on dev

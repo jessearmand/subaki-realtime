@@ -1,0 +1,66 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9GG3CSBMM5EKPJG7HQXV8TD",
+  "session_id": "bb1c2453-4188-42cd-8e49-8d9db0ebac98",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-10T17:30:32.708693Z",
+  "branch": "claude/project-thread-e4v3va",
+  "checkpoints_count": 8,
+  "save_step_count": 3,
+  "files_touched": [
+    "fnox.toml"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-fable-5-2",
+  "turn_id": "02e1318a09af",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 98,
+    "cache_creation_tokens": 862677,
+    "cache_read_tokens": 12305408,
+    "output_tokens": 50821,
+    "api_call_count": 43
+  },
+  "redaction": {
+    "replacements": 780,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 106,
+      "credentialed_uri": 0,
+      "entropy": 832,
+      "key_context": 6,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-claude-code-html-plan-2026-12-08T23:49:43.280271Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "html-plan"
+      },
+      "source": {
+        "agent": "claude-code",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "975dd5ff9385",
+      "timestamp": "2026-12-08T23:49:43.280271Z",
+      "native": {
+        "command": "/html-plan"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/html-plan",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 8
+  }
+}

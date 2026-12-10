@@ -1,0 +1,8 @@
+<!-- attach -->
+> One thing to know: the entries use a cloudflare keychain provider that is defined in your parent ~/Develop/fnox.toml, not in this repo. It works on this Mac, but a checkout elsewhere would not resolve the tunnel profile without that provider. I noted this in the commit message.
+
+I've re-configured fnox for these variables, do they need to be removed from keychain, it looks like it's replaced after I set it to a different provider
+
+---
+
+Yes, amend and push

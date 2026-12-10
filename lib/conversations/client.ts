@@ -32,18 +32,19 @@ async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promi
   return data as T;
 }
 
+// The server files history under the signed-in account's visitor id, so the
+// requests carry no id of their own.
+
 export function fetchConversationPage(
-  userId: string,
   cursor?: string | null,
   signal?: AbortSignal,
 ): Promise<ConversationPage> {
-  return post("/api/conversations", { userId, ...(cursor ? { cursor } : {}) }, signal);
+  return post("/api/conversations", cursor ? { cursor } : {}, signal);
 }
 
 export function fetchConversationDetail(
-  userId: string,
   id: string,
   signal?: AbortSignal,
 ): Promise<ConversationDetail> {
-  return post(`/api/conversations/${encodeURIComponent(id)}`, { userId }, signal);
+  return post(`/api/conversations/${encodeURIComponent(id)}`, {}, signal);
 }

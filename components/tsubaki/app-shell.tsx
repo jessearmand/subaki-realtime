@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { TopBar } from "./top-bar";
 import { Sidebar, MobileDrawer, type NavId } from "./nav";
 import { I18nContext } from "./i18n-context";
@@ -24,6 +24,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { useNavKeys } from "@/hooks/use-nav-keys";
 import { SOURCE_ENGINE, useResume, useSpendResumeAfterCall } from "@/hooks/use-resume";
 import type { ConversationDetail } from "@/lib/conversations/types";
+import { syncAccount } from "@/lib/auth/client";
 import { isLive } from "@/lib/realtime/types";
 import { providerModelLabel, resolveLmModel } from "@/lib/realtime/lm-config";
 import { providerExecLabel } from "@/lib/realtime/voice-config";
@@ -45,6 +46,16 @@ export function AppShell() {
   useNavKeys(setNav);
   // A stored conversation the next call continues (its own transport, same persona).
   const resume = useResume(provider, persona);
+  // Sign-in: the first browser gives the account the id its history is under,
+  // then every browser takes the account's id (lib/auth/client.ts).
+  const clearResumeRef = useRef(resume.clear);
+  clearResumeRef.current = resume.clear;
+  useEffect(() => {
+    void syncAccount().then((sync) => {
+      // A call picked for CONTINUE belongs to the id this browser had before.
+      if (sync?.changed) clearResumeRef.current();
+    });
+  }, []);
   const memoryEnabled = tools.find((tool) => tool.name === "memory.recall")?.on ?? true;
 
   const session = useRealtimeSession({
@@ -168,8 +179,6 @@ export function AppShell() {
                 onBargeInChange={(v) => setTweak("voiceBargeIn", v)}
                 pushToTalk={tweaks.pushToTalk}
                 onPushToTalkChange={(v) => setTweak("pushToTalk", v)}
-                // A call picked for CONTINUE belongs to the previous visitor id.
-                onVisitorIdChange={resume.clear}
               />
             )}
           </main>

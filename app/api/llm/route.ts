@@ -9,11 +9,14 @@
 // ends, so for backends with `supportsThinking` we send
 // `chat_template_kwargs.enable_thinking:false` by default.
 //
-// Dev only: the secret named by each backend's `envKey` (HF_TOKEN / MISTRAL_API_KEY)
-// is provided via fnox (`fnox exec -- bun run dev`). A backend with an empty
+// The secret named by each backend's `envKey` (HF_TOKEN / MISTRAL_API_KEY / …)
+// is the user's own key from Settings, or for the owner the fnox value
+// (lib/keys/resolve.ts). A backend with an empty
 // `envKey` is keyless (local llama-server via `mise run lm-local`) — no
 // Authorization header is sent.
 
+import { requireUser } from "@/lib/auth/require-user";
+import { missingEnvKeyMessage, resolveEnvKey } from "@/lib/keys/resolve";
 import { DEFAULT_LM_MODEL, resolveLmBackend } from "@/lib/realtime/lm-config";
 
 export const runtime = "nodejs";
@@ -30,6 +33,8 @@ interface LlmRequest {
 }
 
 export async function POST(req: Request): Promise<Response> {
+  const user = await requireUser(req);
+  if (user instanceof Response) return user;
   let body: LlmRequest;
   try {
     body = (await req.json()) as LlmRequest;
@@ -47,12 +52,9 @@ export async function POST(req: Request): Promise<Response> {
   }
   // An empty envKey marks a keyless backend (local llama-server / mlx_lm.server);
   // only fail when the catalog names a secret that isn't actually set.
-  const apiKey = backend.envKey ? process.env[backend.envKey] : undefined;
+  const apiKey = backend.envKey ? await resolveEnvKey(backend.envKey, user) : undefined;
   if (backend.envKey && !apiKey) {
-    return Response.json(
-      { error: `${backend.envKey} is not set on the server (provide it via fnox).` },
-      { status: 500 },
-    );
+    return Response.json({ error: missingEnvKeyMessage(backend.envKey, user) }, { status: 500 });
   }
   if (!body.model || !Array.isArray(body.messages) || body.messages.length === 0) {
     return Response.json({ error: "model and messages are required." }, { status: 400 });

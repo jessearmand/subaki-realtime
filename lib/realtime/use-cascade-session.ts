@@ -20,7 +20,17 @@ import type { CallState, SessionTurn } from "./types";
 
 // Local WS proxy that adds the Mistral Bearer header the browser can't set.
 // Public (non-secret) URL; override with NEXT_PUBLIC_MISTRAL_STT_WS.
-const STT_WS_URL = process.env.NEXT_PUBLIC_MISTRAL_STT_WS ?? "ws://localhost:3001";
+/**
+ * The STT proxy's WebSocket URL. NEXT_PUBLIC_MISTRAL_STT_WS may be a path
+ * (`/stt-ws`, what `mise run serve` builds with): the proxy then shares the
+ * page's hostname, so the Cloudflare Access cookie covers it.
+ */
+function sttWsUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_MISTRAL_STT_WS || "ws://localhost:3001";
+  if (!configured.startsWith("/")) return configured;
+  const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+  return `${scheme}//${location.host}${configured}`;
+}
 // A dropped Mistral STT session is re-established this many times before the
 // call is demoted to the Web Speech fallback for good. Reconnecting keeps
 // Silero turn-taking; the fallback endpoints with Chrome's aggressive ~1 s
@@ -487,7 +497,7 @@ export function useCascadeSession(
     usingMistralRef.current = true;
     const sttBackend = resolveSttBackend(DEFAULT_STT_BACKEND_ID);
     const stt = new MistralStt({
-      wsUrl: STT_WS_URL,
+      wsUrl: sttWsUrl(),
       mode: sttBackend?.mode ?? "realtime",
       sttBackend: DEFAULT_STT_BACKEND_ID,
       autoEndTurns: !pushToTalkRef.current,

@@ -1,13 +1,25 @@
 // A standalone persona's memory stays apart on every path that touches mem0.
 // The routes run against a stubbed fetch, so this is offline and keyless.
 
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { POST as ingest } from "@/app/api/memory/ingest/route";
-import { POST as recall } from "@/app/api/memory/recall/route";
+import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
 import { resolveElevenLabsAgentId } from "@/lib/realtime/elevenlabs-agent";
 import { MemoryCallLifecycle } from "./call-lifecycle";
 
 const USER = "tsubaki-00000000-0000-4000-8000-000000000000";
+
+// The routes take the visitor from the signed-in account, never the body.
+mock.module("@/lib/auth/require-user", () => ({
+  requireUser: async () => ({
+    sub: "dev",
+    owner: true,
+    recordId: "owner",
+    dev: true,
+    visitorId: USER,
+    adopted: true,
+  }),
+}));
+const { POST: ingest } = await import("@/app/api/memory/ingest/route");
+const { POST: recall } = await import("@/app/api/memory/recall/route");
 const SCOPED = `${USER}.zara`;
 
 const realFetch = globalThis.fetch;

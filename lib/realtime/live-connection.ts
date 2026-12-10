@@ -33,8 +33,6 @@ export interface LiveServerEvent {
 export interface LiveStartParams {
   personaId?: string;
   lang: Lang;
-  /** The visitor's memory id; null skips memory and storage. */
-  userId: string | null;
   memory: boolean;
   /** A stored OPENAI LIVE call to continue. */
   resumeId: string | null;

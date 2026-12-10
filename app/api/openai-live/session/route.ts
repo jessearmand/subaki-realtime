@@ -10,11 +10,13 @@
 // It then stores a call record for the visitor and attaches a sideband that
 // records the transcript until the call closes (live-capture.ts).
 //
-// POST { sdp, personaId, lang, userId?, memory?, resumeId? }
+// POST { sdp, personaId, lang, memory?, resumeId? }; the visitor is the
+// signed-in account's (lib/auth/account.ts), never one from the body.
 //   → { sdp, callId, greeting }   callId is null when the call isn't stored.
 // Storage and memory never fail or noticeably delay the call.
 //
-// Dev only: OPENAI_API_KEY, MEM0_API_KEY, ARCHIL_API_KEY come from fnox.
+// The OpenAI key goes through lib/keys/resolve.ts; MEM0_API_KEY and
+// ARCHIL_API_KEY come from fnox.
 
 import { PERSONAS } from "@/lib/data";
 import { LANGS, type Lang } from "@/lib/lang";
@@ -22,7 +24,9 @@ import { startLiveCapture } from "@/lib/conversations/live-capture";
 import { withDigest } from "@/lib/conversations/live-digest";
 import { buildLiveInput } from "@/lib/conversations/live-seed";
 import { createCall, getCall, nowSecs, type LiveCallRecord } from "@/lib/conversations/live-store";
-import { isLiveCallId, isMemoryUserId, newLiveCallId } from "@/lib/memory/ids";
+import { requireUser } from "@/lib/auth/require-user";
+import { missingKeyMessage, resolveKey } from "@/lib/keys/resolve";
+import { isLiveCallId, newLiveCallId } from "@/lib/memory/ids";
 import { ingestLiveCall } from "@/lib/memory/live-ingest";
 import { listRecentMemories, mem0ApiKey } from "@/lib/memory/mem0-rest";
 import { resolveLiveAgent } from "@/lib/realtime/openai-live-agent";
@@ -41,7 +45,6 @@ interface SessionRequest {
   sdp?: unknown;
   personaId?: unknown;
   lang?: unknown;
-  userId?: unknown;
   memory?: unknown;
   resumeId?: unknown;
 }
@@ -79,8 +82,10 @@ async function describeFailure(res: Response): Promise<string> {
 }
 
 export async function POST(req: Request): Promise<Response> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return fail("OPENAI_API_KEY is not set on the server (provide it via fnox).", 500);
+  const user = await requireUser(req);
+  if (user instanceof Response) return user;
+  const apiKey = await resolveKey("openai", user);
+  if (!apiKey) return fail(missingKeyMessage("openai", user), 500);
 
   let body: SessionRequest;
   try {
@@ -88,16 +93,15 @@ export async function POST(req: Request): Promise<Response> {
   } catch {
     return fail("Invalid JSON body.", 400);
   }
-  const { sdp, personaId, lang, userId, memory, resumeId } = body;
+  const { sdp, personaId, lang, memory, resumeId } = body;
   if (typeof sdp !== "string" || !sdp.trim() || sdp.length > MAX_SDP_CHARS) {
     return fail("An SDP offer is required.", 400);
   }
   const persona = PERSONAS.find((p) => p.id === personaId);
   if (!persona) return fail("personaId is unknown.", 400);
   const sessionLang: Lang = LANGS.includes(lang as Lang) ? (lang as Lang) : "en";
-  // Without a visitor id the call simply isn't remembered or stored.
-  const visitor = isMemoryUserId(userId) ? userId : null;
-  const stored = visitor !== null && archilConfigured();
+  const visitor = user.visitorId;
+  const stored = archilConfigured();
   const wantsMemory = memory === true;
 
   const mem0Key = mem0ApiKey();

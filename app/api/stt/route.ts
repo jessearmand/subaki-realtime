@@ -10,12 +10,16 @@
 // the client simply records each turn's PCM and posts it here on turn end.
 // See docs/voxtral-local-inference.md (STT leg, option b).
 
+import { requireUser } from "@/lib/auth/require-user";
+import { missingEnvKeyMessage, resolveEnvKey } from "@/lib/keys/resolve";
 import { DEFAULT_STT_BACKEND_ID, resolveSttBackend } from "@/lib/realtime/voice-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request): Promise<Response> {
+  const user = await requireUser(req);
+  if (user instanceof Response) return user;
   const backendId = new URL(req.url).searchParams.get("backend") || DEFAULT_STT_BACKEND_ID;
   const backend = resolveSttBackend(backendId);
   if (!backend || backend.mode !== "batch" || !backend.url || !backend.model) {
@@ -24,12 +28,9 @@ export async function POST(req: Request): Promise<Response> {
       { status: 400 },
     );
   }
-  const apiKey = backend.envKey ? process.env[backend.envKey] : undefined;
+  const apiKey = backend.envKey ? await resolveEnvKey(backend.envKey, user) : undefined;
   if (backend.envKey && !apiKey) {
-    return Response.json(
-      { error: `${backend.envKey} is not set on the server (provide it via fnox).` },
-      { status: 500 },
-    );
+    return Response.json({ error: missingEnvKeyMessage(backend.envKey, user) }, { status: 500 });
   }
 
   const audio = await req.arrayBuffer();

@@ -111,6 +111,8 @@ async function jaAgentId(): Promise<string> {
 
 const agentId = await jaAgentId();
 await call("PATCH", `${API}/${agentId}`, {
+  // A call needs a token from /api/elevenlabs/token (scripts/elevenlabs/require-auth.ts).
+  platform_settings: { auth: { enable_auth: true } },
   conversation_config: {
     agent: { language: "ja", first_message: FIRST_MESSAGE, prompt: { prompt: PROMPT } },
     // The text settings match the other JA agents.

@@ -45,6 +45,16 @@ const PERSONA_AGENT_IDS_JA: Record<string, string> = {
   zara: "agent_2201m8kfc2yrfpavs74pqrgsp5g8",
 };
 
+/** Every agent the app can open, each once: both maps plus the env fallback. */
+export function elevenLabsAgentIds(): string[] {
+  const ids = [
+    ...Object.values(PERSONA_AGENT_IDS),
+    ...Object.values(PERSONA_AGENT_IDS_JA),
+    process.env.NEXT_PUBLIC_ELEVENLABS_AGENT_ID ?? "",
+  ];
+  return [...new Set(ids.filter(Boolean))];
+}
+
 /**
  * Agent ID for the selected persona and language, or the env fallback;
  * undefined ⇒ unconfigured. A JA request for an uncast persona falls back to

@@ -3,6 +3,8 @@
 // Errors render as plain text — this is a dev-only flow.
 
 import { NextResponse, type NextRequest } from "next/server";
+import { requireUser } from "@/lib/auth/require-user";
+import { publicOrigin } from "@/lib/auth/origin";
 import { exchangeCode } from "@/lib/firecrawl/oauth";
 
 export const runtime = "nodejs";
@@ -18,6 +20,8 @@ function fail(message: string): Response {
 }
 
 export async function GET(request: NextRequest): Promise<Response> {
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
   const params = request.nextUrl.searchParams;
   const oauthError = params.get("error");
   if (oauthError) {
@@ -41,7 +45,7 @@ export async function GET(request: NextRequest): Promise<Response> {
   }
 
   try {
-    await exchangeCode({
+    await exchangeCode(user, {
       code,
       verifier: pending.verifier,
       redirectUri: pending.redirectUri,
@@ -51,7 +55,7 @@ export async function GET(request: NextRequest): Promise<Response> {
     return fail(err instanceof Error ? err.message : "token exchange failed");
   }
 
-  const res = NextResponse.redirect(new URL("/?firecrawl=connected", request.nextUrl.origin));
+  const res = NextResponse.redirect(new URL("/?firecrawl=connected", publicOrigin(request)));
   res.cookies.delete(PENDING_COOKIE);
   return res;
 }

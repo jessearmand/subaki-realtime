@@ -9,6 +9,7 @@ import { useElevenLabsMemory } from "@/lib/memory/use-elevenlabs-memory";
 import { formatResumeUpdate } from "@/lib/conversations/resume";
 import type { ConversationDetail } from "@/lib/conversations/types";
 import { resolveElevenLabsAgentId } from "./elevenlabs-agent";
+import { mintElevenLabsToken } from "./elevenlabs-token";
 import { useXaiSession } from "./use-xai-session";
 import { useOpenaiSession } from "./use-openai-session";
 import { useOpenaiLiveSession } from "./use-openai-live-session";
@@ -122,6 +123,9 @@ export function useRealtimeSession({
 
   // ── ElevenLabs real conversation ──────────────────────────────────────────
   const realPhase = useRef<"idle" | "active" | "ended">("idle");
+  // Each CALL takes a number; a hangup, restart or engine change takes the next,
+  // so a token minted for an earlier CALL never starts a session.
+  const elAttemptRef = useRef(0);
   // mem0 long-term memory: recalled at CALL, injected at connect, ingested at end.
   const memory = useElevenLabsMemory();
   // Callbacks below outlive the render that created them; read the live object.
@@ -250,6 +254,7 @@ export function useRealtimeSession({
   // via its own `active` effect).
   useEffect(() => {
     clearTimers();
+    elAttemptRef.current++;
     try {
       if (realPhase.current === "active") endSession();
     } catch {
@@ -305,16 +310,43 @@ export function useRealtimeSession({
         setTurns(resume ? priorTurns(resume) : []);
         setCallState("connecting");
         setCaption("establishing session…");
-        const userId = memory.begin(persona?.id, lang, {
+        const fallbackUserId = memory.begin(persona?.id, lang, {
           memory: memoryEnabled,
           preface: resume ? formatResumeUpdate(resume, lang) : null,
         });
-        startSession({ agentId, connectionType: "webrtc", userId } as Parameters<
-          typeof startSession
-        >[0]);
+        const attempt = ++elAttemptRef.current;
+        void mintElevenLabsToken(persona?.id, lang).then((minted) => {
+          if (attempt !== elAttemptRef.current || realPhase.current !== "active") return;
+          type StartOptions = Parameters<typeof startSession>[0];
+          if (minted.ok) {
+            // The account's visitor id files the call for history and memory.
+            startSession({
+              conversationToken: minted.conversationToken,
+              connectionType: "webrtc",
+              userId: minted.userId,
+            } as StartOptions);
+          } else if (minted.noKey) {
+            // No ElevenLabs key on the server (keyless dev): a public agent
+            // still opens with its id. Agents with enable_auth refuse this.
+            startSession({
+              agentId,
+              connectionType: "webrtc",
+              userId: fallbackUserId,
+            } as StartOptions);
+          } else {
+            realPhase.current = "ended";
+            setCallState("ended");
+            setCaption(minted.caption);
+          }
+        });
       } else {
         realPhase.current = "ended";
-        endSession();
+        elAttemptRef.current++;
+        try {
+          endSession();
+        } catch {
+          // still minting: no session to end yet
+        }
         setCallState("ended");
       }
       return;
@@ -349,7 +381,12 @@ export function useRealtimeSession({
     }
     if (engine === "elevenlabs") {
       realPhase.current = "ended";
-      endSession();
+      elAttemptRef.current++;
+      try {
+        endSession();
+      } catch {
+        // still minting: no session to end yet
+      }
     } else {
       clearTimers();
     }

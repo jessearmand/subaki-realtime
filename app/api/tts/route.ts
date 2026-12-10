@@ -13,6 +13,8 @@
 // an OpenAI-style server streams raw audio bytes (audio-bytes). Per-clause
 // calls keep each request short so playback pipelines with the LM stream.
 
+import { requireUser } from "@/lib/auth/require-user";
+import { missingEnvKeyMessage, resolveEnvKey } from "@/lib/keys/resolve";
 import { DEFAULT_TTS_BACKEND_ID, resolveTtsBackend } from "@/lib/realtime/voice-config";
 
 export const runtime = "nodejs";
@@ -28,6 +30,8 @@ interface TtsRequest {
 const DEFAULT_VOICE = "en_paul_neutral";
 
 export async function POST(req: Request): Promise<Response> {
+  const user = await requireUser(req);
+  if (user instanceof Response) return user;
   let body: TtsRequest;
   try {
     body = (await req.json()) as TtsRequest;
@@ -45,12 +49,9 @@ export async function POST(req: Request): Promise<Response> {
       { status: 400 },
     );
   }
-  const apiKey = backend.envKey ? process.env[backend.envKey] : undefined;
+  const apiKey = backend.envKey ? await resolveEnvKey(backend.envKey, user) : undefined;
   if (backend.envKey && !apiKey) {
-    return Response.json(
-      { error: `${backend.envKey} is not set on the server (provide it via fnox).` },
-      { status: 500 },
-    );
+    return Response.json({ error: missingEnvKeyMessage(backend.envKey, user) }, { status: 500 });
   }
 
   // Translate the Mistral voice_id slug into this backend's voice name.

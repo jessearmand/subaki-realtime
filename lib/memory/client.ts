@@ -1,4 +1,5 @@
-// Browser calls to the memory routes. Neither may ever break or delay a call:
+// Browser calls to the memory routes. The server files memory under the
+// signed-in account's visitor id; the `userId` these send is ignored there. Neither may ever break or delay a call:
 // recall resolves to [] on any failure or timeout, and ingest is fire-and-forget.
 
 import type { Lang } from "@/lib/lang";

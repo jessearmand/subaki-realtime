@@ -9,7 +9,11 @@
 // owner-prefixed `app` path + `duration` — not the legacy alpha endpoint's
 // `allowed_apps` alias array. (The docs' own example shows `allowed_apps`, but
 // the live endpoint 422s on it: "Field required: app".)
-// Dev only: FAL_API_KEY is provided via fnox (`fnox exec -- bun run dev`).
+// FAL_API_KEY comes from fnox and only the owner can spend it. This route is
+// due to be replaced by the Vercel AI Gateway, so it has no entry in the
+// encrypted key store (lib/keys/providers.ts).
+
+import { requireUser } from "@/lib/auth/require-user";
 
 export const runtime = "nodejs";
 // Never cache a freshly-minted token.
@@ -19,7 +23,11 @@ const TOKENS_URL = "https://rest.fal.ai/tokens/realtime";
 const TOKEN_TTL_SECONDS = 300;
 const APP = "fal-ai/personaplex/realtime";
 
-export async function POST(): Promise<Response> {
+export async function POST(req: Request): Promise<Response> {
+  const user = await requireUser(req);
+  if (user instanceof Response) return user;
+  if (!user.owner)
+    return Response.json({ error: "FAL.AI is for the owner only." }, { status: 403 });
   const apiKey = process.env.FAL_API_KEY;
   if (!apiKey) {
     // Do not echo any key material; just say it's unset.

@@ -1,0 +1,16 @@
+# Cloudflare Tunnel for `mise run serve`. Copy to config/cloudflared.yml
+# (gitignored) and fill in the tunnel id after `cloudflared tunnel create tsubaki`.
+#
+# Both services bind to 127.0.0.1, so nothing on the LAN can reach the app
+# around Cloudflare Access. The STT proxy shares the hostname, so the Access
+# cookie covers its WebSocket too. `next dev` stays on :3000 and :3001 for
+# local work; the tunnel never points at it.
+tunnel: tsubaki
+credentials-file: /Users/YOU/.cloudflared/TUNNEL-ID.json
+ingress:
+  - hostname: tsubaki.kikaigo.dev
+    path: ^/stt-ws
+    service: http://127.0.0.1:3101
+  - hostname: tsubaki.kikaigo.dev
+    service: http://127.0.0.1:3100
+  - service: http_status:404

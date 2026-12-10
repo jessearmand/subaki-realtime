@@ -44,6 +44,10 @@ service = "fnox"
 type = "keychain"
 service = "fnox"
 
+[providers.kikaigo]
+type = "keychain"
+service = "fnox"
+
 [secrets]
 ELEVENLABS_API_KEY= { provider = "ElevenLabs", value = "ELEVENLABS_API_KEY" }
 XAI_API_KEY= { provider = "xai", value = "XAI_API_KEY" }
@@ -58,3 +62,9 @@ ARCHIL_API_KEY= { provider = "archil", value = "ARCHIL_API_KEY" }
 
 [profiles.remote.secrets]
 CLAUDE_CODE_OAUTH_TOKEN= { provider = "anthropic", value = "CLAUDE_CODE_OAUTH_TOKEN" }
+
+[profiles.tunnel.secrets]
+TSUBAKI_MASTER_KEY= { provider = "kikaigo", value = "TSUBAKI_MASTER_KEY" }
+TSUBAKI_OWNER_EMAILS= { provider = "kikaigo", value = "TSUBAKI_OWNER_EMAILS" }
+CF_ACCESS_TEAM_DOMAIN= { provider = "kikaigo", value = "CF_ACCESS_TEAM_DOMAIN" }
+CF_ACCESS_AUD= { provider = "kikaigo", value = "CF_ACCESS_AUD" }

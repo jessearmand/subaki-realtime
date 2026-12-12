@@ -29,10 +29,11 @@
 
 import { decode, encode } from "@msgpack/msgpack";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { apiFetch, requestFailureCaption } from "@/lib/auth/api-fetch";
 import type { Persona } from "@/lib/data";
 import { GreetingGate } from "./greeting-gate";
 import type { CallState, SessionTurn } from "./types";
-import { createMicCapture, type MicCapture } from "./mic-capture";
+import { createMicCapture, micFailureCaption, type MicCapture } from "./mic-capture";
 import { resolveFalAgent } from "./fal-agent";
 import { ScheduledPlaybackQueue } from "./scheduled-playback";
 import { calculateRms, float32ToPcm16Bytes, pcm16BytesToFloat32 } from "./xai-audio";
@@ -212,8 +213,11 @@ export function useFalSession(active: boolean, persona?: Persona): FalSession {
           return;
         }
         captureRef.current = capture;
-      } catch {
-        fail("— microphone permission denied —");
+      } catch (err) {
+        // Already over: closing the context also fails a capture still loading,
+        // and that must not replace the caption that says why the call ended.
+        if (endedRef.current) return;
+        fail(micFailureCaption(err));
       }
     };
     void startCapture();
@@ -222,7 +226,7 @@ export function useFalSession(active: boolean, persona?: Persona): FalSession {
       // Mint the ephemeral JWT server-side (in parallel with capture).
       let token: string | null = null;
       try {
-        const res = await fetch("/api/fal/token", { method: "POST" });
+        const res = await apiFetch("/api/fal/token", { method: "POST" });
         const data: unknown = await res.json();
         if (!res.ok) {
           const err = (data as Record<string, unknown> | null)?.error;
@@ -231,8 +235,8 @@ export function useFalSession(active: boolean, persona?: Persona): FalSession {
         }
         const t = (data as Record<string, unknown> | null)?.token;
         if (typeof t === "string") token = t;
-      } catch {
-        fail("— could not reach token endpoint —");
+      } catch (err) {
+        fail(requestFailureCaption(err, "— could not reach token endpoint —"));
         return;
       }
       if (!token) {

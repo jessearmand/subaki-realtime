@@ -10,6 +10,7 @@
 
 import { accessSetting, verifyAccessJwt } from "./access-jwt";
 import { loadAccount } from "./account";
+import { SIGN_IN_SCHEME } from "./sign-in";
 import { devIdentityOrRefuse, identityFromClaims, type Identity } from "./user";
 
 export type { Identity } from "./user";
@@ -24,8 +25,8 @@ export interface User extends Identity {
 const ACCESS_HEADER = "cf-access-jwt-assertion";
 let warnedDev = false;
 
-function refuse(error: string, status: number): Response {
-  return Response.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
+function refuse(error: string, status: number, headers: Record<string, string> = {}): Response {
+  return Response.json({ error }, { status, headers: { "Cache-Control": "no-store", ...headers } });
 }
 
 /** The caller's identity without the account: enough to pick their keys (the STT proxy). */
@@ -47,7 +48,7 @@ export async function requireIdentity(req: Request): Promise<Identity | Response
     return dev;
   }
   const claims = await verifyAccessJwt(req.headers.get(ACCESS_HEADER), setting.config);
-  if (!claims) return refuse("Sign in first.", 401);
+  if (!claims) return refuse("Sign in first.", 401, { "WWW-Authenticate": SIGN_IN_SCHEME });
   return identityFromClaims(claims);
 }
 

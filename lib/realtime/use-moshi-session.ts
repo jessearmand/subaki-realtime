@@ -27,7 +27,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Persona } from "@/lib/data";
 import type { CallState, SessionTurn } from "./types";
-import { createMicCapture, type MicCapture } from "./mic-capture";
+import { createMicCapture, micFailureCaption, type MicCapture } from "./mic-capture";
 import { resolveMoshiAgent } from "./moshi-agent";
 import { ScheduledPlaybackQueue } from "./scheduled-playback";
 import { calculateRms, float32ToPcm16Bytes, pcm16BytesToFloat32 } from "./xai-audio";
@@ -196,8 +196,11 @@ export function useMoshiSession(active: boolean, persona?: Persona): MoshiSessio
           return;
         }
         captureRef.current = capture;
-      } catch {
-        fail("— microphone permission denied —");
+      } catch (err) {
+        // Already over: closing the context also fails a capture still loading,
+        // and that must not replace the caption that says why the call ended.
+        if (endedRef.current) return;
+        fail(micFailureCaption(err));
       }
     };
     void startCapture();

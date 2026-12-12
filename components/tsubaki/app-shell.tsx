@@ -25,6 +25,7 @@ import { useNavKeys } from "@/hooks/use-nav-keys";
 import { SOURCE_ENGINE, useResume, useSpendResumeAfterCall } from "@/hooks/use-resume";
 import type { ConversationDetail } from "@/lib/conversations/types";
 import { syncAccount } from "@/lib/auth/client";
+import { flushIngests } from "@/lib/memory/ingest-queue";
 import { isLive } from "@/lib/realtime/types";
 import { providerModelLabel, resolveLmModel } from "@/lib/realtime/lm-config";
 import { providerExecLabel } from "@/lib/realtime/voice-config";
@@ -54,6 +55,8 @@ export function AppShell() {
     void syncAccount().then((sync) => {
       // A call picked for CONTINUE belongs to the id this browser had before.
       if (sync?.changed) clearResumeRef.current();
+      // Signed in: save the calls whose ingest was lost (an expired sign-in).
+      if (sync) void flushIngests();
     });
   }, []);
   const memoryEnabled = tools.find((tool) => tool.name === "memory.recall")?.on ?? true;

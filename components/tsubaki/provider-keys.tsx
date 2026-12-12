@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { FieldRow } from "./primitives";
 import { useT } from "./i18n-context";
+import { SignInExpiredError, apiFetch } from "@/lib/auth/api-fetch";
 import {
   KEY_PROVIDERS,
   type KeyStatus,
@@ -19,9 +20,9 @@ async function send(
   provider: ProviderId,
   method: "PUT" | "DELETE",
   key?: string,
-): Promise<KeyStatus | string> {
+): Promise<KeyStatus | SignInExpiredError | string> {
   try {
-    const res = await fetch(`/api/keys/${provider}`, {
+    const res = await apiFetch(`/api/keys/${provider}`, {
       method,
       headers: key ? { "Content-Type": "application/json" } : undefined,
       body: key ? JSON.stringify({ key }) : undefined,
@@ -29,8 +30,8 @@ async function send(
     const data = (await res.json().catch(() => ({}))) as Partial<KeyStatus> & { error?: string };
     if (!res.ok || !data.provider) return data.error ?? `HTTP ${res.status}`;
     return data as KeyStatus;
-  } catch {
-    return "network error";
+  } catch (err) {
+    return err instanceof SignInExpiredError ? err : "network error";
   }
 }
 
@@ -55,6 +56,10 @@ function KeyRow({
     setError("");
     const result = await send(status.provider, method, method === "PUT" ? draft.trim() : undefined);
     setBusy(false);
+    if (result instanceof SignInExpiredError) {
+      setError(t("auth.expired"));
+      return;
+    }
     if (typeof result === "string") {
       setError(t("keys.saveFailed", { reason: result }));
       return;
@@ -148,17 +153,21 @@ function KeyRow({
 export function ProviderKeys() {
   const t = useT();
   const [list, setList] = useState<KeyStatusList | null>(null);
-  const [failed, setFailed] = useState(false);
+  /** String key of why the list failed to load. */
+  const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
-    fetch("/api/keys", { cache: "no-store" })
+    apiFetch("/api/keys", { cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) throw new Error(String(res.status));
         return (await res.json()) as KeyStatusList;
       })
       .then((data) => live && setList(data))
-      .catch(() => live && setFailed(true));
+      .catch((err: unknown) => {
+        if (!live) return;
+        setFailed(err instanceof SignInExpiredError ? "auth.expired" : "keys.loadFailed");
+      });
     return () => {
       live = false;
     };
@@ -175,7 +184,7 @@ export function ProviderKeys() {
   return (
     <FieldRow label={t("field.keys")} hint={t("field.keys.hint")}>
       {failed ? (
-        <p className="tb-key-error">{t("keys.loadFailed")}</p>
+        <p className="tb-key-error">{t(failed)}</p>
       ) : !list ? (
         <p className="tb-settings-note">…</p>
       ) : (

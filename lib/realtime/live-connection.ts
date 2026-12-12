@@ -12,6 +12,7 @@
 // keeps the remote track as its reference; the output analyser reads the remote
 // stream passively and is never connected to the speakers.
 
+import { apiFetch, requestFailureCaption } from "@/lib/auth/api-fetch";
 import type { Lang } from "@/lib/lang";
 import { analyserLevel } from "./audio-level";
 
@@ -167,15 +168,16 @@ export class LiveConnection {
 
     let data: { sdp?: string; callId?: string | null; greeting?: string; error?: string };
     try {
-      const res = await fetch("/api/openai-live/session", {
+      const res = await apiFetch("/api/openai-live/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...params, sdp: offerSdp }),
       });
       data = (await res.json()) as typeof data;
       if (!res.ok) return { ok: false, caption: `— ${data.error ?? "session error"} —` };
-    } catch {
-      return { ok: false, caption: "— could not reach session endpoint —" };
+    } catch (err) {
+      const caption = requestFailureCaption(err, "— could not reach session endpoint —");
+      return { ok: false, caption };
     }
     // The session exists upstream but never gets its media; OpenAI ends it,
     // and the server-side capture finalizes an empty record (never listed).

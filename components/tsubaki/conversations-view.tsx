@@ -17,6 +17,7 @@ function Status({ children }: { children: string }) {
 }
 
 function failureKey(f: HistoryFailure): string {
+  if (f === "signedOut") return "auth.expired";
   return f === "unconfigured" ? "convs.unconfigured" : "convs.failed";
 }
 

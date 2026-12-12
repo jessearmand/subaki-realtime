@@ -14,10 +14,11 @@
 // unconditionally (rules of hooks); it stays inert until start().
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { apiFetch, requestFailureCaption } from "@/lib/auth/api-fetch";
 import type { Persona } from "@/lib/data";
 import type { Lang } from "@/lib/lang";
 import type { CallState, SessionTurn } from "./types";
-import { createMicCapture, type MicCapture } from "./mic-capture";
+import { createMicCapture, micFailureCaption, type MicCapture } from "./mic-capture";
 import { resolveXaiAgent } from "./xai-agent";
 import {
   base64Pcm16ToFloat32,
@@ -210,8 +211,8 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
           return;
         }
         captureRef.current = capture;
-      } catch {
-        fail("— microphone permission denied —");
+      } catch (err) {
+        fail(micFailureCaption(err));
       }
     };
 
@@ -222,15 +223,15 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
       // 2) Mint the ephemeral client-secret server-side (in parallel with capture).
       let token: string | null = null;
       try {
-        const res = await fetch("/api/xai/token", { method: "POST" });
+        const res = await apiFetch("/api/xai/token", { method: "POST" });
         const data = await res.json();
         if (!res.ok) {
           fail(`— ${typeof data?.error === "string" ? data.error : "token error"} —`);
           return;
         }
         token = extractToken(data);
-      } catch {
-        fail("— could not reach token endpoint —");
+      } catch (err) {
+        fail(requestFailureCaption(err, "— could not reach token endpoint —"));
         return;
       }
       if (!token) {

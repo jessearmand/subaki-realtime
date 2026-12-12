@@ -18,7 +18,7 @@
 // ingests.
 
 import type { Lang } from "@/lib/lang";
-import type { IngestTarget } from "./client";
+import type { IngestTarget } from "./ingest-queue";
 
 export interface LifecycleDeps {
   userId: () => string;

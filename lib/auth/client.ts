@@ -8,6 +8,7 @@
 // The server never trusts the id a browser sends: it uses the account's.
 
 import { existingMemoryUserId, getMemoryUserId, setMemoryUserId } from "@/lib/memory/user-id";
+import { apiFetch, onSignInExpired } from "./api-fetch";
 import type { AccountInfo } from "./types";
 
 export interface AccountSync {
@@ -18,6 +19,11 @@ export interface AccountSync {
 
 let pending: Promise<AccountSync | null> | null = null;
 
+// A sync from before the sign-in expired no longer says who is signed in.
+onSignInExpired(() => {
+  pending = null;
+});
+
 async function readJson<T>(res: Response): Promise<T | null> {
   return (await res.json().catch(() => null)) as T | null;
 }
@@ -25,13 +31,13 @@ async function readJson<T>(res: Response): Promise<T | null> {
 async function run(): Promise<AccountSync | null> {
   // Read before anything can mint an id for this page load.
   const existing = existingMemoryUserId();
-  const res = await fetch("/api/account", { cache: "no-store" });
+  const res = await apiFetch("/api/account", { cache: "no-store" });
   if (!res.ok) return null;
   let account = await readJson<AccountInfo>(res);
   if (!account) return null;
 
   if (account.owner && !account.adopted && existing && existing !== account.visitorId) {
-    const adopt = await fetch("/api/account/adopt", {
+    const adopt = await apiFetch("/api/account/adopt", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ visitorId: existing }),
@@ -41,7 +47,7 @@ async function run(): Promise<AccountSync | null> {
       account = after;
     } else {
       // Lost a race to another browser: read the account as it is now.
-      const again = await fetch("/api/account", { cache: "no-store" });
+      const again = await apiFetch("/api/account", { cache: "no-store" });
       account = (again.ok && (await readJson<AccountInfo>(again))) || account;
     }
   }

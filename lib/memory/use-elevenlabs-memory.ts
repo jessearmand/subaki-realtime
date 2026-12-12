@@ -13,9 +13,10 @@
 // recalls) live in call-lifecycle.ts.
 
 import { useRef } from "react";
-import { ingestConversation, recallMemories } from "./client";
+import { recallMemories } from "./client";
 import { MemoryCallLifecycle } from "./call-lifecycle";
 import { formatMemoryUpdate } from "./framing";
+import { queueIngest } from "./ingest-queue";
 import { getMemoryUserId } from "./user-id";
 
 export type ElevenLabsMemory = Pick<MemoryCallLifecycle, "begin" | "connected" | "ended">;
@@ -27,7 +28,7 @@ export function useElevenLabsMemory(): ElevenLabsMemory {
     userId: getMemoryUserId,
     recall: recallMemories,
     format: formatMemoryUpdate,
-    ingest: ingestConversation,
+    ingest: (target) => void queueIngest(target),
   });
   return ref.current;
 }

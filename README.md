@@ -48,6 +48,40 @@ Keeping it out of the default profile matters: an OAuth token in the environment
 overrides Claude Code's stored Claude Max login, so `fnox exec -- claude` would
 otherwise silently authenticate as a token instead of your subscription.
 
+## Serving it behind Cloudflare Access
+
+`mise run serve` builds the app and serves it from this Mac through a Cloudflare
+Tunnel at **tsubaki.kikaigo.dev**, with Cloudflare Access (email one-time PIN)
+in front. Only addresses in the Access policy get a code; the app checks the
+signed Access token again on every API route and on the STT proxy
+(`lib/auth/require-user.ts`).
+
+One-time setup:
+
+1. In the Zero Trust dashboard, add a self-hosted Access application for
+   `tsubaki.kikaigo.dev` (all paths), with an Allow policy on your email and
+   the One-time PIN login method. Copy the team domain and the AUD tag.
+2. `cloudflared tunnel create tsubaki`, then
+   `cloudflared tunnel route dns tsubaki tsubaki.kikaigo.dev` (this makes the
+   DNS record). Copy `config/cloudflared.example.yml` to `config/cloudflared.yml`
+   and put in the tunnel's credentials file.
+3. fnox: `TSUBAKI_MASTER_KEY` (32 random bytes: `openssl rand -base64 32`) in
+   the default secrets, and `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`,
+   `TSUBAKI_OWNER_EMAILS` in a `tunnel` profile. `mise run dev` doesn't load
+   that profile, so localhost keeps the dev user.
+4. Open `http://localhost:3000` once in the browser that holds your history:
+   it gives your account its visitor id, and every device you sign in on then
+   shows the same calls and memories.
+
+**Keys.** Settings → PROVIDER KEYS saves your own API keys, sealed with
+AES-256-GCM under `TSUBAKI_MASTER_KEY` on the Archil disk (`lib/keys/`). The
+page only ever sees each key's state. A route uses your own key first; only
+an owner (`TSUBAKI_OWNER_EMAILS`, and the dev user) falls back to the fnox
+keys. If you lose the master key, the saved keys can't be read: type them
+again. A removed or replaced key can keep working on the STT proxy for up to
+30 s, until its read cache expires. `MEM0_API_KEY`, `ARCHIL_API_KEY` and
+`FAL_API_KEY` stay server keys.
+
 Other scripts:
 
 ```bash
@@ -61,10 +95,16 @@ bun run build      # production build
 Create `.env.local` (gitignored):
 
 ```bash
-# Public agent: ID is enough. Private agents need a signed-URL token route.
 NEXT_PUBLIC_ELEVENLABS_AGENT_ID=your-agent-id
 ELEVENLABS_API_KEY=your-api-key
 ```
+
+Each CALL asks `POST /api/elevenlabs/token` for a short-lived WebRTC token for
+the persona's agent, so once the agents require auth only a signed-in user can
+start a call. `fnox exec -- bun run scripts/elevenlabs/require-auth.ts --apply`
+turns `enable_auth` on for every agent the app opens (needs `convai_write`);
+without `--apply` it only shows what would change. Without an ElevenLabs key on
+the server, a public agent still opens with its id alone.
 
 Then pick the **ELEVENLABS** row under Providers and press CALL — it grants the
 mic, streams a live transcript, and drives the orb/bars from real audio.
@@ -118,9 +158,10 @@ persona and language of each call are kept as mem0 metadata.
    conversation, checks that it belongs to you, and sends its spoken turns to
    mem0, which extracts the facts asynchronously.
 
-Your identity is an opaque `tsubaki-<uuid>` in localStorage
-(`tsubaki.memory-user`). It is passed to ElevenLabs as the session `userId` and
-to mem0 as `user_id`. Clearing site data starts a fresh memory. The secret is
+Your identity is an opaque `tsubaki-<uuid>` kept on your account
+(`lib/auth/account.ts`), so it follows your login, not the browser. It is
+passed to ElevenLabs as the session `userId` and to mem0 as `user_id`; the
+server always takes it from the account, never from a request. The secret is
 `MEM0_API_KEY` in **fnox**; without it the routes return 503 and calls run
 without memory. Memory is the `memory.recall` tool in Settings; turning it off
 skips recall and ingest.
@@ -256,7 +297,8 @@ instead of the API-key-in-URL form, so no `fc-` key exists anywhere in the app:
 1. Start the dev server and open **`http://localhost:3000/api/firecrawl/oauth/start`**
    once. This registers a public OAuth client (Dynamic Client Registration),
    runs Authorization Code + PKCE against firecrawl.dev, and redirects back.
-2. Tokens land in **`.firecrawl/oauth.json`** (gitignored). Access tokens last
+2. Tokens land in your account's encrypted key store (`firecrawl-oauth`; an
+   old `.firecrawl/oauth.json` is imported once). Access tokens last
    ~1h; the refresh token rotates on every server-side refresh — no manual
    upkeep after the one-time consent.
 3. On each CALL, the session hook POSTs `/api/firecrawl/token` and, if

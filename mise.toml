@@ -20,6 +20,23 @@ trap 'kill "$proxy_pid" 2>/dev/null' EXIT INT TERM
 fnox exec -- bun run dev
 '''
 
+[tasks.serve]
+description = "Build, then serve the app and the STT proxy behind the Cloudflare tunnel (tsubaki.kikaigo.dev)"
+# Production build on 127.0.0.1:3100 and a second STT proxy on 127.0.0.1:3101
+# (dev keeps :3000/:3001). The `tunnel` fnox profile adds CF_ACCESS_TEAM_DOMAIN,
+# CF_ACCESS_AUD and TSUBAKI_OWNER_EMAILS; without them a production build
+# refuses every request. The proxy runs with NODE_ENV=production for the same
+# reason: it must never fall back to the local dev user.
+run = """
+set -e
+NEXT_PUBLIC_MISTRAL_STT_WS=/stt-ws bun run build
+fnox exec --profile tunnel -- bun run start -H 127.0.0.1 -p 3100 &
+NODE_ENV=production STT_PROXY_HOST=127.0.0.1 STT_PROXY_PORT=3101 \
+  fnox exec --profile tunnel -- bun run scripts/mistral-stt-proxy.ts &
+trap 'kill $(jobs -p) 2>/dev/null' EXIT INT TERM
+cloudflared tunnel --config config/cloudflared.yml run tsubaki
+"""
+
 [tasks.stt-proxy]
 description = "Mistral realtime-STT WebSocket proxy (adds the Bearer header the browser can't); :3001"
 run = "fnox exec -- bun run scripts/mistral-stt-proxy.ts"

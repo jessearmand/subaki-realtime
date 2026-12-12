@@ -10,7 +10,11 @@
 // lib/realtime/gemini-agent.ts, mirroring the xAI engine. Constraining it would
 // mean editing this route whenever the setup payload changes (tools, model).
 //
-// Dev only: GEMINI_API_KEY is provided via fnox (`fnox exec -- bun run dev`).
+// The key is the signed-in user's own (Settings), or for the owner
+// GEMINI_API_KEY from fnox (lib/keys/resolve.ts).
+
+import { requireUser } from "@/lib/auth/require-user";
+import { missingKeyMessage, resolveKey } from "@/lib/keys/resolve";
 
 export const runtime = "nodejs";
 // Never cache a freshly-minted token.
@@ -43,14 +47,13 @@ function googleErrorMessage(body: string): string | null {
   }
 }
 
-export async function POST(): Promise<Response> {
-  const apiKey = process.env.GEMINI_API_KEY;
+export async function POST(req: Request): Promise<Response> {
+  const user = await requireUser(req);
+  if (user instanceof Response) return user;
+  const apiKey = await resolveKey("gemini", user);
   if (!apiKey) {
     // Do not echo any key material; just say it's unset.
-    return Response.json(
-      { error: "GEMINI_API_KEY is not set on the server (provide it via fnox)." },
-      { status: 500 },
-    );
+    return Response.json({ error: missingKeyMessage("gemini", user) }, { status: 500 });
   }
 
   const now = Date.now();

@@ -11,8 +11,11 @@
 // the client's `session.update` uses — so mint scope and session config can't
 // silently disagree.
 //
-// Dev only: OPENAI_API_KEY is provided via fnox (`fnox exec -- bun run dev`).
+// The key is the signed-in user's own (Settings), or for the owner
+// OPENAI_API_KEY from fnox (lib/keys/resolve.ts).
 
+import { requireUser } from "@/lib/auth/require-user";
+import { missingKeyMessage, resolveKey } from "@/lib/keys/resolve";
 import { OPENAI_REALTIME_MODEL } from "@/lib/realtime/realtime-model-config";
 
 export const runtime = "nodejs";
@@ -21,14 +24,13 @@ export const dynamic = "force-dynamic";
 
 const CLIENT_SECRETS_URL = "https://api.openai.com/v1/realtime/client_secrets";
 
-export async function POST(): Promise<Response> {
-  const apiKey = process.env.OPENAI_API_KEY;
+export async function POST(req: Request): Promise<Response> {
+  const user = await requireUser(req);
+  if (user instanceof Response) return user;
+  const apiKey = await resolveKey("openai", user);
   if (!apiKey) {
     // Do not echo any key material; just say it's unset.
-    return Response.json(
-      { error: "OPENAI_API_KEY is not set on the server (provide it via fnox)." },
-      { status: 500 },
-    );
+    return Response.json({ error: missingKeyMessage("openai", user) }, { status: 500 });
   }
 
   let upstream: Response;

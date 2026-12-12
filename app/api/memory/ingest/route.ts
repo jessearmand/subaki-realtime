@@ -10,14 +10,17 @@
 // can never mark that call as done for its real owner. mem0 also merges facts it
 // has already extracted, so a repeat after a server restart is harmless.
 //
-// Dev only: MEM0_API_KEY and ELEVENLABS_API_KEY come from fnox.
+// The visitor is the signed-in account's, never one from the body. MEM0_API_KEY
+// comes from fnox; the ElevenLabs key goes through lib/keys/resolve.ts.
 
 import {
   ConversationError,
   fetchFinishedConversation,
   toMem0Messages,
 } from "@/lib/memory/elevenlabs-conversation";
-import { isConversationId, isMemoryUserId } from "@/lib/memory/ids";
+import { requireUser } from "@/lib/auth/require-user";
+import { resolveKey } from "@/lib/keys/resolve";
+import { isConversationId } from "@/lib/memory/ids";
 import { Mem0Error, addMemories, mem0ApiKey } from "@/lib/memory/mem0-rest";
 import { LANGS, type Lang } from "@/lib/lang";
 import { memoryScope } from "@/lib/memory/scope";
@@ -30,7 +33,6 @@ const PERSONA_ID_RE = /^[a-z][a-z0-9-]{0,31}$/;
 const ingested = new Set<string>();
 
 interface IngestRequest {
-  userId?: unknown;
   conversationId?: unknown;
   persona?: unknown;
   lang?: unknown;
@@ -41,10 +43,13 @@ function fail(error: string, status: number): Response {
 }
 
 export async function POST(req: Request): Promise<Response> {
+  const user = await requireUser(req);
+  if (user instanceof Response) return user;
+  const userId = user.visitorId;
   const mem0Key = mem0ApiKey();
   if (!mem0Key) return fail("MEM0_API_KEY is not set on the server.", 503);
-  const elevenKey = process.env.ELEVENLABS_API_KEY;
-  if (!elevenKey) return fail("ELEVENLABS_API_KEY is not set on the server.", 503);
+  const elevenKey = await resolveKey("elevenlabs", user);
+  if (!elevenKey) return fail("No ElevenLabs key for this account.", 503);
 
   let body: IngestRequest;
   try {
@@ -52,8 +57,7 @@ export async function POST(req: Request): Promise<Response> {
   } catch {
     return fail("Invalid JSON body.", 400);
   }
-  const { userId, conversationId, persona, lang } = body;
-  if (!isMemoryUserId(userId)) return fail("userId is missing or malformed.", 400);
+  const { conversationId, persona, lang } = body;
   if (!isConversationId(conversationId)) return fail("conversationId is malformed.", 400);
   const personaId = typeof persona === "string" && PERSONA_ID_RE.test(persona) ? persona : "";
   const sessionLang: Lang = LANGS.includes(lang as Lang) ? (lang as Lang) : "en";

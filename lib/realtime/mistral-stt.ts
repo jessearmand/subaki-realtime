@@ -14,8 +14,9 @@
 // rooms' noise floor and never fired end-of-turn. The manual "send" button
 // (`endTurnNow`) remains as an override.
 //
-// The proxy lives at NEXT_PUBLIC_MISTRAL_STT_WS (default ws://localhost:3001);
-// run it with `mise run stt-proxy`. See scripts/mistral-stt-proxy.ts.
+// The proxy lives at NEXT_PUBLIC_MISTRAL_STT_WS (default ws://localhost:3001;
+// a path like /stt-ws means the page's own host, as behind the tunnel); run it
+// with `mise run stt-proxy`. See scripts/mistral-stt-proxy.ts.
 //
 // A second capture mode, `batch`, serves the LOCAL STT backend
 // (config/voice-models.json → mlx-audio server): no WebSocket at all — the

@@ -12,7 +12,7 @@ import {
   fetchConversationPage,
 } from "@/lib/conversations/client";
 import type { ConversationDetail, ConversationSummary } from "@/lib/conversations/types";
-import { getMemoryUserId } from "@/lib/memory/user-id";
+import { syncAccount } from "@/lib/auth/client";
 
 /** Why a load failed, in terms the view can phrase: missing key, or anything else. */
 export type HistoryFailure = "unconfigured" | "failed";
@@ -49,7 +49,8 @@ function useConversationList() {
     abortRef.current = ctrl;
     setLoading(true);
     setFailure(null);
-    fetchConversationPage(getMemoryUserId(), from, ctrl.signal)
+    syncAccount()
+      .then(() => fetchConversationPage(from, ctrl.signal))
       .then((page) => {
         setItems((prev) => (from ? [...prev, ...page.items] : page.items));
         setCursor(page.nextCursor);
@@ -95,7 +96,8 @@ function useConversationDetail(selectedId: string | null) {
     setLoading(!hit);
     if (hit) return;
     const ctrl = new AbortController();
-    fetchConversationDetail(getMemoryUserId(), selectedId, ctrl.signal)
+    syncAccount()
+      .then(() => fetchConversationDetail(selectedId, ctrl.signal))
       .then((d) => {
         cache.current.set(d.id, d);
         setDetail(d);

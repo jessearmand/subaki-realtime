@@ -427,10 +427,11 @@ function agentConfig(p: PersonaSpec, lang: "en" | "ja") {
         },
       },
     },
-    // Public agent — the app connects with the agent ID alone (no signed-URL
-    // route), matching the verified WebRTC path in use-realtime-session.
+    // Private agent: a call needs a conversation token from
+    // /api/elevenlabs/token, which only a signed-in user gets. The agent id
+    // alone (it is in this public repo) no longer opens a call.
     platform_settings: {
-      auth: { enable_auth: false, allowlist: [], require_origin_header: false },
+      auth: { enable_auth: true, allowlist: [], require_origin_header: false },
     },
     tags: ["tsubaki"],
   };

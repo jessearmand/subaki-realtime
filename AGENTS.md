@@ -4,7 +4,7 @@ Brutalist/editorial voice console for talking to seven personas (aspects of one 
 
 Stack: **Next.js 16 (App Router, Turbopack) · React 19 · Tailwind v4 · bun · oxlint/oxfmt**. ElevenLabs UI primitives (vendored) provide the orb, bars and mic picker.
 
-This is a **dev environment only; there is no production deployment yet.**
+It runs as `next dev` on localhost, and as a production build on the maintainer's Mac behind a Cloudflare Tunnel with Cloudflare Access in front (`mise run serve`, tsubaki.kikaigo.dev). See [Sign-in and keys](#sign-in-and-keys).
 
 ## Ground rules
 
@@ -34,7 +34,18 @@ Secrets live in **fnox** (`fnox.toml`, OS keychain-backed): `ELEVENLABS_API_KEY`
   - `mise run stop`: kills whatever holds `PORT` (default 3000). This is the reliable way to clear an orphaned `next dev`, which has no stop of its own.
   - Local inference for the cascade and KYUTAI engines: `lm-local` (:8001), `audio-local` (:8002), `local-stack` (both), `personaplex-local` (:8998), each with a matching `stop-*` task. These expect sibling checkouts under `~/Develop/` and Apple-silicon tooling, so they only run on the maintainer's machine.
 - `NEXT_PUBLIC_ELEVENLABS_AGENT_ID` (the fallback agent) is set in `mise.toml [env]`. Agent IDs are **not secret** (public-widget embeddable). Override it inline for a quick test: `NEXT_PUBLIC_ELEVENLABS_AGENT_ID=<id> bun run dev`.
-- Without a key, an engine fails its own CALL with a readable caption ("XAI_API_KEY is not set"). The rest of the app still works, so you can verify UI without any secrets.
+- Without a key, an engine fails its own CALL with a readable caption ("XAI_API_KEY is not set: add a XAI key in Settings or in fnox"). The rest of the app still works, so you can verify UI without any secrets.
+
+### Sign-in and keys
+
+- **Every API route calls `requireUser(req)` first** (`lib/auth/require-user.ts`) and returns its Response as is. A new route must too. The STT proxy calls `requireIdentity` on each upgrade.
+  - With `CF_ACCESS_TEAM_DOMAIN` + `CF_ACCESS_AUD` set, it verifies the `Cf-Access-Jwt-Assertion` JWT (jose, team JWKS, issuer, audience, expiry). One without the other refuses everybody.
+  - With neither, `next dev` gets a **dev user** (an owner). A production build (`NODE_ENV=production`) refuses instead, so the tunnel can never serve the dev user. `mise run serve` loads the Access values from the fnox `tunnel` profile and runs the proxy with `NODE_ENV=production` for the same reason.
+  - Owners are `TSUBAKI_OWNER_EMAILS`. **All owners share one account and key record** (`OWNER_RECORD_ID`), so the dev user on localhost and the owner on the tunnel see the same history, memory and keys. Anyone else gets `sub:<subject>`.
+- **The visitor id lives on the account** (`lib/auth/account.ts`, Archil `accounts/<hash>.json`). Routes take it from `user.visitorId`, never from the body. A new account gets a server-made id; the first browser that loads with an id it already held gives it to the account once (`POST /api/account/adopt`, from `lib/auth/client.ts` `syncAccount`). Only owners adopt, and every id an account holds is reserved to it (`visitors/<hash>.json`), so a browser can never hand one account's id to another. The browser then stores the account's id, which the ElevenLabs session `userId` uses (the token route returns it).
+- **Provider keys go through `resolveKey(provider, user)`** (`lib/keys/resolve.ts`): the user's own key from the encrypted store first, then the fnox key for owners only. Catalog backends use `resolveEnvKey(envKey, user)`. Never read a provider key from `process.env` in a route. The store (`lib/keys/store.ts`) seals each value with AES-256-GCM under `TSUBAKI_MASTER_KEY`, bound to its record and name, on the Archil disk (`keys/<hash>.json`; paths hash the record id). Without `ARCHIL_API_KEY` records live in the process only, so a key saved in Settings never reaches the STT proxy (a separate process). Settings → PROVIDER KEYS shows state and date, never a key.
+  - Not in the store: `MEM0_API_KEY`, `ARCHIL_API_KEY` (the app's own storage) and `FAL_API_KEY` (owner-only, pending the move to the Vercel AI Gateway).
+- **ElevenLabs calls start from a token** (`POST /api/elevenlabs/token` → `startSession({ conversationToken, userId })`). `scripts/elevenlabs/require-auth.ts --apply` turns on `enable_auth` for every agent; after that an agent id alone opens nothing. With no ElevenLabs key on the server, the browser falls back to the agent id, which only a public agent accepts.
 
 ## Architecture
 
@@ -74,7 +85,7 @@ Secrets live in **fnox** (`fnox.toml`, OS keychain-backed): `ELEVENLABS_API_KEY`
 mem0 gives the ElevenLabs and OPENAI LIVE engines a memory of the visitor across calls. Other engines don't use it yet. It is the live `memory.recall` tool (`lib/data.ts`; the other tools are still `preview` mocks): turning it off in Settings skips both recall and ingest.
 
 - **Shared by the seven aspects.** A standalone persona has its own scope: mem0 `user_id` `<visitor id>.<persona id>` (`scope.ts`), used by the ElevenLabs recall and ingest routes. OPENAI LIVE paths don't scope, so add it there before offering a standalone persona on that engine. Memory is scoped by mem0 `user_id` only, and persona, language and source go in metadata. That fits the fiction (seven aspects of one spirit), and it avoids a mem0 trap: an AND of `user_id` + `agent_id` returns nothing, because mem0 stores the entities separately.
-- **Identity** is an opaque `tsubaki-<uuid>` in localStorage (`lib/memory/user-id.ts`). It is the ElevenLabs session `userId` and the mem0 `user_id`. Never put a name or email in it. Storage is per browser and per origin, so each one has its own history and memory; Settings → VISITOR ID copies an id out and pastes one in (`setMemoryUserId`). The id is the only thing guarding a visitor's calls, so treat it as private.
+- **Identity** is an opaque `tsubaki-<uuid>` kept on the signed-in account (see [Sign-in and keys](#sign-in-and-keys)) and mirrored into localStorage (`lib/memory/user-id.ts`). It is the ElevenLabs session `userId` and the mem0 `user_id`. Never put a name or email in it. The server never trusts an id a browser sends; Settings → ACCOUNT shows who is signed in.
 - **Lifecycle** (`call-lifecycle.ts`, wrapped by `use-elevenlabs-memory.ts`): `begin()` at CALL starts recall in parallel with connecting, `connected()` at `onConnect` sends the call's preface (a continued conversation, if any) and then the recalled memories as contextual updates, and `ended()` at `onDisconnect` ingests. The SDK callbacks carry no attempt, and a restart's old `onDisconnect` can land after the new `begin()`. So `ended()` never ends "the current call": each connect opens a conversation and each disconnect retires the oldest open one. Each `begin()` also takes an attempt token, so a recall from the previous call never reaches a restarted one.
 - **Ingest reads ElevenLabs, not the browser.** `/api/memory/ingest` polls the stored conversation until it is `done`, refuses one whose `user_id` isn't the caller's, and sends only spoken turns to mem0.
 - **Recall lists, it doesn't search.** Before the first utterance there is no query, and a broad "who is this" search scores barely above mem0's default threshold.
@@ -146,7 +157,7 @@ One `Lang` (`lib/lang.ts`: `"en" | "ja"`) drives three things together: which ag
 - **Gemini** output is fixed at 24 kHz, so `PlaybackQueue` takes an explicit buffer rate. One server message can bundle audio, transcripts and turn flags, so handle each field independently, never with else-if.
 
 ### ElevenLabs
-Before writing ElevenLabs API code, read the matching skill in `.claude/skills/` (`agents`, `speech-engine`, `setup-api-key`, `text-to-speech`, `speech-to-text`, `voice-changer`, `voice-isolator`). They carry current CLI/SDK usage. The app connects to public agents (`enable_auth:false`) over WebRTC with the agent ID alone, so there is no signed-URL route.
+Before writing ElevenLabs API code, read the matching skill in `.claude/skills/` (`agents`, `speech-engine`, `setup-api-key`, `text-to-speech`, `speech-to-text`, `voice-changer`, `voice-isolator`). They carry current CLI/SDK usage. The app connects over WebRTC with a conversation token from `/api/elevenlabs/token` (see [Sign-in and keys](#sign-in-and-keys)).
 
 - **Agent prompts are generated.** `scripts/elevenlabs/gen-agent-configs.ts` is the versioned source of truth for all 14 agents (7 personas × EN/JA): prompts, casting and tuning. `create-agents{,-ja}.sh` and `cast-voices{,-ja}.sh` push and cast them. Agent IDs are mapped in `lib/realtime/elevenlabs-agent.ts` (`PERSONA_AGENT_IDS`, `PERSONA_AGENT_IDS_JA`); unmapped personas fall back to `NEXT_PUBLIC_ELEVENLABS_AGENT_ID`. A new persona needs both language variants. The agents' TTS model per language comes from `config/realtime-models.json` (`elevenlabs.ttsModel`), which the UI's MODEL label also reads; change it there, then regenerate and push.
 - **CLI project files are disposable.** `agents.json` and `agent_configs/` are gitignored and live in the main repo root. In a fresh worktree, regenerate them with `elevenlabs agents init && yes | elevenlabs agents pull` (`pull` has no `--yes`). Pulled configs are full platform snapshots (~400 lines); the generator emits lean ones. Both push fine.

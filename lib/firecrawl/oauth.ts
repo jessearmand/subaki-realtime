@@ -11,14 +11,17 @@
 // browser only ever sees the short-lived scoped access token, never a raw
 // `fc-` API key — which is the point of the OAuth path.
 //
-// The registered client id and tokens persist in `.firecrawl/oauth.json`
-// (gitignored). Access tokens expire after ~1h; refresh tokens rotate on
-// every use, so the store is rewritten on each refresh. Dev only — no
-// production yet, same as the rest of the secrets story.
+// The registered client id and tokens persist per account in the encrypted
+// key store (lib/keys/store.ts, `firecrawl-oauth`). Access tokens expire after
+// ~1h; refresh tokens rotate on every use, so the record is rewritten on each
+// refresh. An owner's old `.firecrawl/oauth.json` (the dev-only file this
+// replaced) is imported once, the first time the store has nothing.
 
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createHash, randomBytes } from "node:crypto";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
+import type { Identity } from "@/lib/auth/user";
+import { keyStoreWritable, readSecret, writeSecret } from "@/lib/keys/store";
 import { FIRECRAWL_MCP_URL } from "./config";
 
 const AUTHORIZATION_ENDPOINT = "https://www.firecrawl.dev/api/oauth/authorize";
@@ -26,7 +29,9 @@ const TOKEN_ENDPOINT = "https://www.firecrawl.dev/api/oauth/token";
 const REGISTRATION_ENDPOINT = "https://www.firecrawl.dev/api/oauth/register";
 const SCOPE = "firecrawl:global";
 
-const STORE_PATH = join(process.cwd(), ".firecrawl", "oauth.json");
+const LEGACY_STORE_PATH = join(process.cwd(), ".firecrawl", "oauth.json");
+
+type Caller = Pick<Identity, "recordId" | "owner">;
 /** Refresh this many ms before the recorded expiry to absorb clock skew. */
 const EXPIRY_SLACK_MS = 60_000;
 
@@ -47,17 +52,33 @@ interface OauthStore {
   tokens?: StoredTokens;
 }
 
-function loadStore(): OauthStore {
+function readLegacyStore(): OauthStore | null {
   try {
-    return JSON.parse(readFileSync(STORE_PATH, "utf8")) as OauthStore;
+    return JSON.parse(readFileSync(LEGACY_STORE_PATH, "utf8")) as OauthStore;
   } catch {
-    return {};
+    return null;
   }
 }
 
-function saveStore(store: OauthStore): void {
-  mkdirSync(dirname(STORE_PATH), { recursive: true });
-  writeFileSync(STORE_PATH, JSON.stringify(store, null, 2) + "\n", { mode: 0o600 });
+async function loadStore(caller: Caller): Promise<OauthStore> {
+  const saved = await readSecret(caller.recordId, "firecrawl-oauth");
+  if (saved) {
+    try {
+      return JSON.parse(saved) as OauthStore;
+    } catch {
+      return {};
+    }
+  }
+  const legacy = caller.owner ? readLegacyStore() : null;
+  if (legacy && keyStoreWritable()) await saveStore(caller, legacy);
+  return legacy ?? {};
+}
+
+async function saveStore(caller: Caller, store: OauthStore): Promise<void> {
+  if (!keyStoreWritable()) {
+    throw new Error("TSUBAKI_MASTER_KEY is not set on the server, so Firecrawl can't be saved.");
+  }
+  await writeSecret(caller.recordId, "firecrawl-oauth", JSON.stringify(store));
 }
 
 function base64url(buf: Buffer): string {
@@ -86,8 +107,8 @@ export function createState(): string {
  * The client_id is cached in the store and reused while the redirect_uri
  * (derived from the dev server origin) stays the same.
  */
-export async function ensureClient(redirectUri: string): Promise<string> {
-  const store = loadStore();
+export async function ensureClient(caller: Caller, redirectUri: string): Promise<string> {
+  const store = await loadStore(caller);
   if (store.client && store.client.redirect_uri === redirectUri) {
     return store.client.client_id;
   }
@@ -109,7 +130,7 @@ export async function ensureClient(redirectUri: string): Promise<string> {
   const data = (await res.json()) as { client_id?: unknown };
   const clientId = asBoundedString(data.client_id);
   if (!clientId) throw new Error("Firecrawl registration returned no usable client_id");
-  saveStore({ ...store, client: { client_id: clientId, redirect_uri: redirectUri } });
+  await saveStore(caller, { ...store, client: { client_id: clientId, redirect_uri: redirectUri } });
   return clientId;
 }
 
@@ -176,12 +197,15 @@ async function requestTokens(body: URLSearchParams): Promise<StoredTokens> {
 }
 
 /** Authorization-code exchange; persists the resulting tokens. */
-export async function exchangeCode(params: {
-  code: string;
-  verifier: string;
-  redirectUri: string;
-  clientId: string;
-}): Promise<void> {
+export async function exchangeCode(
+  caller: Caller,
+  params: {
+    code: string;
+    verifier: string;
+    redirectUri: string;
+    clientId: string;
+  },
+): Promise<void> {
   const tokens = await requestTokens(
     new URLSearchParams({
       grant_type: "authorization_code",
@@ -192,7 +216,7 @@ export async function exchangeCode(params: {
       resource: FIRECRAWL_MCP_URL,
     }),
   );
-  saveStore({ ...loadStore(), tokens });
+  await saveStore(caller, { ...(await loadStore(caller)), tokens });
 }
 
 /**
@@ -200,8 +224,8 @@ export async function exchangeCode(params: {
  * rotated refresh token) when the stored one is expired or about to expire.
  * Returns null when the user hasn't completed the OAuth flow yet.
  */
-export async function getValidAccessToken(): Promise<string | null> {
-  const store = loadStore();
+export async function getValidAccessToken(caller: Caller): Promise<string | null> {
+  const store = await loadStore(caller);
   const tokens = store.tokens;
   if (!tokens) return null;
   if (tokens.expires_at - EXPIRY_SLACK_MS > Date.now()) return tokens.access_token;
@@ -216,7 +240,7 @@ export async function getValidAccessToken(): Promise<string | null> {
       }),
     );
     // Rotating refresh tokens: keep the old one only if none was returned.
-    saveStore({
+    await saveStore(caller, {
       ...store,
       tokens: { ...next, refresh_token: next.refresh_token ?? tokens.refresh_token },
     });

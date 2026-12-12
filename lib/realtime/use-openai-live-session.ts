@@ -19,7 +19,7 @@ import type { Persona } from "@/lib/data";
 import type { Lang } from "@/lib/lang";
 import type { ConversationDetail } from "@/lib/conversations/types";
 import { appendTranscriptDelta, type LiveTurn } from "@/lib/conversations/live-transcript";
-import { getMemoryUserId } from "@/lib/memory/user-id";
+import { syncAccount } from "@/lib/auth/client";
 import { LiveConnection, type LiveServerEvent } from "./live-connection";
 import { isLive, type CallState, type SessionTurn } from "./types";
 
@@ -251,11 +251,16 @@ export function useOpenaiLiveSession(
     conn.setMicEnabled(!mutedRef.current);
 
     void (async () => {
+      // A first sign-in may still be giving the account this browser's id.
+      await syncAccount();
+      if (connRef.current !== conn) {
+        conn.dispose();
+        return;
+      }
       const result = await conn.open(
         {
           personaId: personaRef.current?.id,
           lang: langRef.current,
-          userId: getMemoryUserId(),
           memory: memoryRef.current,
           resumeId: resumeRef.current?.id ?? null,
         },

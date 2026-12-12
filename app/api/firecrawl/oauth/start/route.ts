@@ -5,6 +5,8 @@
 // to Firecrawl's consent page. The browser comes back to ../callback.
 
 import { NextResponse, type NextRequest } from "next/server";
+import { requireUser } from "@/lib/auth/require-user";
+import { publicOrigin } from "@/lib/auth/origin";
 import { buildAuthorizeUrl, createPkce, createState, ensureClient } from "@/lib/firecrawl/oauth";
 
 export const runtime = "nodejs";
@@ -14,11 +16,13 @@ export const dynamic = "force-dynamic";
 const PENDING_COOKIE = "fc_oauth_pending";
 
 export async function GET(request: NextRequest): Promise<Response> {
-  const redirectUri = new URL("/api/firecrawl/oauth/callback", request.nextUrl.origin).toString();
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
+  const redirectUri = new URL("/api/firecrawl/oauth/callback", publicOrigin(request)).toString();
 
   let clientId: string;
   try {
-    clientId = await ensureClient(redirectUri);
+    clientId = await ensureClient(user, redirectUri);
   } catch (err) {
     return Response.json(
       { error: err instanceof Error ? err.message : "Firecrawl client registration failed" },

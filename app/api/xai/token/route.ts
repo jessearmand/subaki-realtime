@@ -5,7 +5,11 @@
 // ephemeral token JSON. The browser then connects with
 //   new WebSocket(".../v1/realtime?model=…", ["xai-client-secret." + token]).
 //
-// Dev only: XAI_API_KEY is provided via fnox (`fnox exec -- bun run dev`).
+// The key is the signed-in user's own (Settings), or for the owner XAI_API_KEY
+// from fnox (lib/keys/resolve.ts).
+
+import { requireUser } from "@/lib/auth/require-user";
+import { missingKeyMessage, resolveKey } from "@/lib/keys/resolve";
 
 export const runtime = "nodejs";
 // Never cache a freshly-minted secret.
@@ -14,14 +18,13 @@ export const dynamic = "force-dynamic";
 const CLIENT_SECRETS_URL = "https://api.x.ai/v1/realtime/client_secrets";
 const TOKEN_TTL_SECONDS = 300;
 
-export async function POST(): Promise<Response> {
-  const apiKey = process.env.XAI_API_KEY;
+export async function POST(req: Request): Promise<Response> {
+  const user = await requireUser(req);
+  if (user instanceof Response) return user;
+  const apiKey = await resolveKey("xai", user);
   if (!apiKey) {
     // Do not echo any key material; just say it's unset.
-    return Response.json(
-      { error: "XAI_API_KEY is not set on the server (provide it via fnox)." },
-      { status: 500 },
-    );
+    return Response.json({ error: missingKeyMessage("xai", user) }, { status: 500 });
   }
 
   let upstream: Response;

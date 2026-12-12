@@ -1,0 +1,66 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9NWNZG8WYF65V2M5W8CAJG1",
+  "strategy": "manual-commit",
+  "branch": "fix/sign-in-expiry",
+  "checkpoints_count": 6,
+  "files_touched": [
+    "AGENTS.md",
+    "components/tsubaki/app-shell.tsx",
+    "components/tsubaki/conversations-view.tsx",
+    "components/tsubaki/provider-keys.tsx",
+    "hooks/use-conversations.ts",
+    "lib/auth/api-fetch.test.ts",
+    "lib/auth/api-fetch.ts",
+    "lib/auth/client.ts",
+    "lib/auth/require-user.ts",
+    "lib/auth/sign-in.ts",
+    "lib/conversations/client.ts",
+    "lib/i18n.ts",
+    "lib/memory/call-lifecycle.ts",
+    "lib/memory/client.ts",
+    "lib/memory/ingest-queue.test.ts",
+    "lib/memory/ingest-queue.ts",
+    "lib/memory/use-elevenlabs-memory.ts",
+    "lib/realtime/elevenlabs-token.ts",
+    "lib/realtime/live-connection.ts",
+    "lib/realtime/mic-capture.ts",
+    "lib/realtime/mistral-stt.ts",
+    "lib/realtime/use-cascade-session.ts",
+    "lib/realtime/use-fal-session.ts",
+    "lib/realtime/use-gemini-session.ts",
+    "lib/realtime/use-moshi-session.ts",
+    "lib/realtime/use-openai-session.ts",
+    "lib/realtime/use-xai-session.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 120,
+    "cache_creation_tokens": 1461245,
+    "cache_read_tokens": 11905207,
+    "output_tokens": 71421,
+    "api_call_count": 53
+  },
+  "redaction": {
+    "replacements": 1713,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 234,
+      "credentialed_uri": 0,
+      "entropy": 1712,
+      "key_context": 13,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

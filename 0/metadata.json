@@ -1,0 +1,38 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9MJ57ZKDNFHQS5KRPX65E8Y",
+  "session_id": "6aa14584-a374-40b3-8ad4-62ac339f1061",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-12T07:23:29.724397Z",
+  "branch": "fix/orb-vertical-jitter",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "app/globals.css",
+    "components/tsubaki/call-view.tsx"
+  ],
+  "agent": "Claude Code",
+  "model": "claude-fable-5-2",
+  "turn_id": "fd8c763cabfa",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 54,
+    "cache_creation_tokens": 216642,
+    "cache_read_tokens": 5172062,
+    "output_tokens": 13266,
+    "api_call_count": 26
+  },
+  "redaction": {
+    "replacements": 431,
+    "layers": {
+      "betterleaks": 0,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 0,
+      "credentialed_uri": 0,
+      "entropy": 430,
+      "key_context": 1,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

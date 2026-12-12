@@ -1,0 +1,3 @@
+Create a "fix" branch from main to fix the issue of the orb making a jerky vertical movement when the model is speaking, and as a result the audio spectrum animation gets covered 
+
+Examine what's actually the problem

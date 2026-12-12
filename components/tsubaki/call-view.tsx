@@ -126,9 +126,14 @@ export function CallView({
                   only when the user presses SEND (cascade STT, half-duplex). */}
               {canSendTurn && sendTurnEnabled && <div className="tb-orb-hold" />}
             </div>
-            {(callState === "listening" || callState === "interrupted") && (
-              <Bars callState={callState} count={10} />
-            )}
+            {/* The slot keeps its height in every state. Mounting the bars only
+                while listening re-centred the column and moved the orb each time
+                the state flipped, which is several times in one agent reply. */}
+            <div className="tb-orb-bars">
+              {(callState === "listening" || callState === "interrupted") && (
+                <Bars callState={callState} count={10} />
+              )}
+            </div>
             <div className="tb-call-state">
               <span className={`tb-call-state-dot tb-state-${callState}`} />
               <span className="tb-call-state-l">{t(`call.state.${callState}`)}</span>

@@ -684,6 +684,12 @@
 .tb-orb-fit > .tb-orb {
   --tb-orb-size: 100%;
 }
+/* Soundbars slot under the orb. It is always in the column at the bars' own
+   height, so showing or hiding the bars never moves the orb. */
+.tb-orb-bars {
+  flex: 0 0 auto;
+  height: 28px;
+}
 .tb-gradient-orb-wrap,
 .tb-gradient-orb {
   width: 100%;

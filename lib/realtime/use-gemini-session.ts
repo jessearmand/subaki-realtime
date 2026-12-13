@@ -24,10 +24,11 @@
 // it stays inert until start().
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { apiFetch, requestFailureCaption } from "@/lib/auth/api-fetch";
 import type { Persona } from "@/lib/data";
 import type { Lang } from "@/lib/lang";
 import type { CallState, SessionTurn } from "./types";
-import { createMicCapture, type MicCapture } from "./mic-capture";
+import { createMicCapture, micFailureCaption, type MicCapture } from "./mic-capture";
 import { resolveGeminiAgent } from "./gemini-agent";
 import { languageSwitchNote } from "./japanese";
 import {
@@ -233,8 +234,8 @@ export function useGeminiSession(
           return;
         }
         captureRef.current = capture;
-      } catch {
-        fail("— microphone permission denied —");
+      } catch (err) {
+        fail(micFailureCaption(err));
       }
     };
 
@@ -245,15 +246,15 @@ export function useGeminiSession(
       // 2) Mint the single-use ephemeral token server-side (in parallel with capture).
       let token: string | null = null;
       try {
-        const res = await fetch("/api/gemini/token", { method: "POST" });
+        const res = await apiFetch("/api/gemini/token", { method: "POST" });
         const data = await res.json();
         if (!res.ok) {
           fail(`— ${typeof data?.error === "string" ? data.error : "token error"} —`);
           return;
         }
         if (typeof data?.token === "string") token = data.token;
-      } catch {
-        fail("— could not reach token endpoint —");
+      } catch (err) {
+        fail(requestFailureCaption(err, "— could not reach token endpoint —"));
         return;
       }
       if (!token) {

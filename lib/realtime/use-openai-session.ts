@@ -16,6 +16,7 @@
 // it stays inert until start().
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { apiFetch, requestFailureCaption } from "@/lib/auth/api-fetch";
 import type { Persona } from "@/lib/data";
 import type { Lang } from "@/lib/lang";
 import type { CallState, SessionTurn } from "./types";
@@ -354,7 +355,7 @@ export function useOpenaiSession(
       // The abort timeout keeps a slow/stuck server-side token refresh off the
       // call-setup path: past the deadline we proceed voice-only rather than
       // hold every OpenAI call at "establishing session…" for an optional tool.
-      const firecrawlAuthPromise: Promise<string | null> = fetch("/api/firecrawl/token", {
+      const firecrawlAuthPromise: Promise<string | null> = apiFetch("/api/firecrawl/token", {
         method: "POST",
         signal: AbortSignal.timeout(3000),
       })
@@ -604,15 +605,15 @@ export function useOpenaiSession(
       // 5) Mint the ephemeral key, then exchange SDP with OpenAI.
       let token: string | null = null;
       try {
-        const res = await fetch("/api/openai/token", { method: "POST" });
+        const res = await apiFetch("/api/openai/token", { method: "POST" });
         const data = await res.json();
         if (!res.ok) {
           fail(`— ${typeof data?.error === "string" ? data.error : "token error"} —`);
           return;
         }
         token = extractToken(data);
-      } catch {
-        fail("— could not reach token endpoint —");
+      } catch (err) {
+        fail(requestFailureCaption(err, "— could not reach token endpoint —"));
         return;
       }
       if (!token) {

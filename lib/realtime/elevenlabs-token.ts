@@ -1,6 +1,7 @@
 // Browser side of POST /api/elevenlabs/token: a short-lived WebRTC token for
 // the persona's agent, minted for the signed-in user.
 
+import { apiFetch, requestFailureCaption } from "@/lib/auth/api-fetch";
 import { syncAccount } from "@/lib/auth/client";
 import type { Lang } from "@/lib/lang";
 
@@ -19,13 +20,14 @@ export async function mintElevenLabsToken(
   await syncAccount();
   let res: Response;
   try {
-    res = await fetch("/api/elevenlabs/token", {
+    res = await apiFetch("/api/elevenlabs/token", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ personaId, lang }),
     });
-  } catch {
-    return { ok: false, noKey: false, caption: "— could not reach token endpoint —" };
+  } catch (err) {
+    const caption = requestFailureCaption(err, "— could not reach token endpoint —");
+    return { ok: false, noKey: false, caption };
   }
   const data = (await res.json().catch(() => ({}))) as {
     token?: unknown;

@@ -12,10 +12,11 @@ import {
   fetchConversationPage,
 } from "@/lib/conversations/client";
 import type { ConversationDetail, ConversationSummary } from "@/lib/conversations/types";
+import { SignInExpiredError } from "@/lib/auth/api-fetch";
 import { syncAccount } from "@/lib/auth/client";
 
-/** Why a load failed, in terms the view can phrase: missing key, or anything else. */
-export type HistoryFailure = "unconfigured" | "failed";
+/** Why a load failed, in terms the view can phrase: missing key, expired sign-in, or anything else. */
+export type HistoryFailure = "unconfigured" | "signedOut" | "failed";
 
 export interface ConversationsState {
   items: ConversationSummary[];
@@ -33,6 +34,7 @@ export interface ConversationsState {
 
 function failureOf(err: unknown): HistoryFailure | null {
   if (err instanceof DOMException && err.name === "AbortError") return null;
+  if (err instanceof SignInExpiredError) return "signedOut";
   return err instanceof HistoryError && err.status === 503 ? "unconfigured" : "failed";
 }
 

@@ -1,7 +1,9 @@
 // Browser calls to the conversation history routes. Unlike memory recall these
-// are user-initiated reads, so failures surface (as HistoryError) instead of
+// are user-initiated reads, so failures surface (as HistoryError, or
+// SignInExpiredError) instead of
 // being swallowed.
 
+import { SignInExpiredError, apiFetch } from "@/lib/auth/api-fetch";
 import type { ConversationDetail, ConversationPage } from "./types";
 
 export class HistoryError extends Error {
@@ -17,7 +19,7 @@ export class HistoryError extends Error {
 async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, {
+    res = await apiFetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -25,6 +27,7 @@ async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promi
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") throw err;
+    if (err instanceof SignInExpiredError) throw err;
     throw new HistoryError("network error", 0);
   }
   const data = (await res.json().catch(() => ({}))) as { error?: string };

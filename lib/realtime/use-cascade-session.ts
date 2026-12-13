@@ -12,6 +12,7 @@
 //            config/voice-models.json `tts`), browser speechSynthesis fallback
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { SIGN_IN_EXPIRED_CAPTION, SignInExpiredError, apiFetch } from "@/lib/auth/api-fetch";
 import type { Persona } from "@/lib/data";
 import { resolveCascadeAgent } from "./cascade-agent";
 import { MistralStt } from "./mistral-stt";
@@ -158,6 +159,9 @@ export function useCascadeSession(
   // handler can re-invoke the function that creates the session.
   const sttRetriesRef = useRef(0);
   const startSttRef = useRef<() => MistralStt | null>(() => null);
+  // Ends the call when a turn finds the sign-in expired; set below, where
+  // teardown exists.
+  const expireRef = useRef<() => void>(() => {});
   const sttStableTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const stateRef = useRef<CallState>("idle");
@@ -306,7 +310,7 @@ export function useCascadeSession(
   const speakClause = useCallback(
     async (text: string, signal: AbortSignal): Promise<void> => {
       try {
-        const res = await fetch("/api/tts", {
+        const res = await apiFetch("/api/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -329,8 +333,10 @@ export function useCascadeSession(
         });
         URL.revokeObjectURL(url);
         if (currentAudioRef.current === audio) currentAudioRef.current = null;
-      } catch {
-        if (!signal.aborted) await speakBrowser(text);
+      } catch (err) {
+        if (signal.aborted) return;
+        if (err instanceof SignInExpiredError) expireRef.current();
+        else await speakBrowser(text);
       }
     },
     [speakBrowser],
@@ -398,7 +404,7 @@ export function useCascadeSession(
       };
 
       try {
-        const res = await fetch("/api/llm", {
+        const res = await apiFetch("/api/llm", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -447,8 +453,11 @@ export function useCascadeSession(
           }
         }
         if (buf.trim()) enqueue(buf.trim());
-      } catch {
-        // aborted or network error — fall through to cleanup
+      } catch (err) {
+        // Aborted or network error — fall through to cleanup. An expired
+        // sign-in ends the call (which aborts this turn): no later turn can
+        // get through either, and "listening…" would hide that.
+        if (err instanceof SignInExpiredError && !ac.signal.aborted) expireRef.current();
       }
 
       if (ac.signal.aborted && !audioStarted) {
@@ -516,6 +525,7 @@ export function useCascadeSession(
         clearSttStableTimer();
         sttStableTimerRef.current = setTimeout(() => markSttHealthy(stt), STT_RECONNECT_STABLE_MS);
       },
+      onSignInExpired: () => expireRef.current(),
       onError: (message) => {
         // Shut down the failed Mistral leg (mic stream, AudioContext, VAD,
         // socket) first — otherwise capture paths pile up across reconnects.
@@ -589,6 +599,15 @@ export function useCascadeSession(
     setState("ended");
     setCaption("— call ended —");
   }, [setSendTurnEnabled, setState, teardown]);
+
+  // Every leg of this engine goes through our server, turn by turn, so unlike
+  // the other engines it can't outlive the sign-in.
+  const expire = useCallback(() => {
+    if (stateRef.current === "idle" || stateRef.current === "ended") return;
+    stop();
+    setCaption(SIGN_IN_EXPIRED_CAPTION);
+  }, [stop]);
+  expireRef.current = expire;
 
   const interrupt = useCallback(() => {
     if (stateRef.current !== "speaking") return;

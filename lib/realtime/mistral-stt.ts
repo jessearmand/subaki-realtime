@@ -25,6 +25,7 @@
 // live partial captions in this mode; everything else (mic graph, gating,
 // levels, turn machine) is shared.
 
+import { SignInExpiredError, apiFetch } from "@/lib/auth/api-fetch";
 import { calculateRms, float32ToPcm16Base64 } from "./xai-audio";
 import { SileroVad } from "./silero-vad";
 import { encodeWavPcm16 } from "./wav";
@@ -78,6 +79,8 @@ export interface MistralSttOptions {
   onReady?: () => void;
   /** Fatal error (proxy down, mic denied, upstream closed). */
   onError?: (message: string) => void;
+  /** The sign-in expired (batch mode): no later turn can be transcribed either. */
+  onSignInExpired?: () => void;
 }
 
 export class MistralStt {
@@ -356,7 +359,7 @@ export class MistralStt {
     this.opts.onPartial("… transcribing");
     try {
       const backend = this.opts.sttBackend;
-      const res = await fetch(
+      const res = await apiFetch(
         `/api/stt${backend ? `?backend=${encodeURIComponent(backend)}` : ""}`,
         {
           method: "POST",
@@ -369,6 +372,10 @@ export class MistralStt {
       const text = json.text?.trim();
       if (!this.closed && text) this.opts.onFinal(text);
     } catch (err) {
+      if (err instanceof SignInExpiredError) {
+        if (!this.closed) this.opts.onSignInExpired?.();
+        return;
+      }
       // Non-fatal: one lost turn shouldn't demote the whole session to the
       // Web Speech fallback (unlike a dead realtime socket). Ask again instead.
       if (!this.closed) {

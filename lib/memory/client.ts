@@ -1,14 +1,15 @@
-// Browser calls to the memory routes. The server files memory under the
-// signed-in account's visitor id; the `userId` these send is ignored there. Neither may ever break or delay a call:
-// recall resolves to [] on any failure or timeout, and ingest is fire-and-forget.
+// Browser call to the memory recall route. The server files memory under the
+// signed-in account's visitor id; the `userId` sent is ignored there. Recall may
+// never break or delay a call: it resolves to [] on any failure or timeout.
+// Saving a finished call is ingest-queue.ts.
 
-import type { Lang } from "@/lib/lang";
+import { apiFetch } from "@/lib/auth/api-fetch";
 
 const RECALL_TIMEOUT_MS = 5000;
 
 export async function recallMemories(userId: string, persona?: string): Promise<string[]> {
   try {
-    const res = await fetch("/api/memory/recall", {
+    const res = await apiFetch("/api/memory/recall", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId, persona }),
@@ -22,23 +23,4 @@ export async function recallMemories(userId: string, persona?: string): Promise<
   } catch {
     return [];
   }
-}
-
-export interface IngestTarget {
-  userId: string;
-  conversationId: string;
-  persona?: string;
-  lang: Lang;
-}
-
-export function ingestConversation(target: IngestTarget): void {
-  // keepalive lets the request outlive a tab close right after hangup.
-  void fetch("/api/memory/ingest", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(target),
-    keepalive: true,
-  }).catch(() => {
-    // Memory is best-effort; a lost ingest only means one call isn't remembered.
-  });
 }

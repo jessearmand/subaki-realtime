@@ -1,0 +1,46 @@
+{
+  "cli_version": "0.13.1",
+  "checkpoint_id": "01M9Q27ZWQGG2MP76FR5GN7DCG",
+  "strategy": "manual-commit",
+  "branch": "fix/sign-in-expiry",
+  "checkpoints_count": 12,
+  "files_touched": [
+    "AGENTS.md",
+    "mise.toml",
+    "scripts/access-sim/config.ts",
+    "scripts/access-sim/control.ts",
+    "scripts/access-sim/edge.ts",
+    "scripts/access-sim/login-page.ts",
+    "scripts/access-sim/refusal.ts"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 128,
+    "cache_creation_tokens": 250721,
+    "cache_read_tokens": 12431451,
+    "output_tokens": 55818,
+    "api_call_count": 56
+  },
+  "redaction": {
+    "replacements": 2184,
+    "layers": {
+      "betterleaks": 5,
+      "connection_string": 0,
+      "credential_key": 0,
+      "credential_value": 240,
+      "credentialed_uri": 0,
+      "entropy": 2162,
+      "key_context": 23,
+      "provider_token": 0,
+      "shell_stdin": 0
+    }
+  }
+}

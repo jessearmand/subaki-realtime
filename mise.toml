@@ -37,6 +37,30 @@ trap 'kill $(jobs -p) 2>/dev/null' EXIT INT TERM
 cloudflared tunnel --config config/cloudflared.yml run tsubaki
 """
 
+[tasks.access-sim]
+description = "Test an expired sign-in: next dev behind a stand-in for Cloudflare Access; open http://localhost:3290"
+# scripts/access-sim/edge.ts answers like the real Access edge once the sign-in
+# has expired (401 to the app's own requests, a login redirect to the rest).
+# Flip it with access-sim-expire / access-sim-restore. Ports: edge :3290, its
+# login page and switch :3291, next dev :3280, STT proxy :3281 (ACCESS_SIM_*).
+# This is next dev, so it can't run while `mise run dev` uses this checkout.
+run = """
+set -e
+STT_PROXY_HOST=127.0.0.1 STT_PROXY_PORT="${ACCESS_SIM_STT_PORT:-3281}" \
+  fnox exec -- bun run scripts/mistral-stt-proxy.ts &
+bun scripts/access-sim/edge.ts &
+trap 'kill $(jobs -p) 2>/dev/null' EXIT INT TERM
+NEXT_PUBLIC_MISTRAL_STT_WS=/stt-ws fnox exec -- bun run dev -H 127.0.0.1 -p "${ACCESS_SIM_APP_PORT:-3280}"
+"""
+
+[tasks.access-sim-expire]
+description = "Expire the simulated sign-in now, or later: mise run access-sim-expire -- <seconds>"
+run = "bun scripts/access-sim/control.ts expire"
+
+[tasks.access-sim-restore]
+description = "Sign in again in the Access simulation (the login page does the same)"
+run = "bun scripts/access-sim/control.ts restore"
+
 [tasks.stt-proxy]
 description = "Mistral realtime-STT WebSocket proxy (adds the Bearer header the browser can't); :3001"
 run = "fnox exec -- bun run scripts/mistral-stt-proxy.ts"

@@ -159,6 +159,8 @@ One `Lang` (`lib/lang.ts`: `"en" | "ja"`) drives three things together: which ag
   - *Local check:* same speaker test; the agent's last syllable must not come back as a user turn.
 - **OPENAI LIVE is full duplex.** No half-duplex mic gating; Chrome's echo canceller does the work, with the same direct `<audio>` playback as OPENAI. GPT-Live has no response or turn events: turns are grouped by delta timing (`live-transcript.ts`) and "speaking" follows the output level. An unknown voice fails session creation with a misleading 403 "Voice session access denied".
   - *Local check:* a call on laptop speakers must not produce phantom user turns; talk over the agent and it should yield.
+- **The speaking waveform** (`waveform.tsx`, shape in `lib/realtime/waveform.ts`) reads `SessionApi.readOutputBands`: frequency bands from a passive `AnalyserNode` (`spectrum.ts`), never in the playback path. An engine whose audio can't be read returns `false` and gets an approximate wave from `getOutputVolume` (the cascade does).
+- **"speaking" lasts until the audio has been heard, not until it is generated.** xAI, OpenAI and Gemini finish sending a reply before playback ends. End the state from `PlaybackQueue.whenDrained` or OpenAI's `output_audio_buffer.stopped`, not from `response.done` / `turnComplete` alone.
 - **Gemini** output is fixed at 24 kHz, so `PlaybackQueue` takes an explicit buffer rate. One server message can bundle audio, transcripts and turn flags, so handle each field independently, never with else-if.
 
 ### ElevenLabs

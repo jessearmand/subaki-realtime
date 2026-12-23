@@ -7,6 +7,8 @@
 // browser's native AudioContext rate end-to-end — we advertise it to xAI in
 // `session.update`, so no resampling is needed (mirrors the xai-cookbook).
 
+import { createVoiceAnalyser } from "./spectrum";
+
 /** Float32 [-1,1] → PCM16 little-endian bytes. */
 export function float32ToPcm16Bytes(float32: Float32Array): Uint8Array {
   const pcm16 = new Int16Array(float32.length);
@@ -114,11 +116,14 @@ export function calculateRms(float32: Float32Array): number {
  * exposes the currently-playing chunk's RMS so the orb can react to TTS output.
  */
 export class PlaybackQueue {
+  /** Passive tap on what is playing, for the waveform. */
+  readonly analyser: AnalyserNode;
   private ctx: AudioContext;
   private queue: Float32Array[] = [];
   private playing = false;
   private current: AudioBufferSourceNode | null = null;
   private _level = 0;
+  private onDrained: (() => void) | null = null;
   private bufferRate: number;
 
   /**
@@ -130,9 +135,11 @@ export class PlaybackQueue {
   constructor(ctx: AudioContext, bufferRate?: number) {
     this.ctx = ctx;
     this.bufferRate = bufferRate ?? ctx.sampleRate;
+    this.analyser = createVoiceAnalyser(ctx);
   }
 
   enqueue(chunk: Float32Array): void {
+    this.onDrained = null; // more speech: the reply that was finishing goes on
     this.queue.push(chunk);
     if (!this.playing) {
       this.playing = true;
@@ -146,6 +153,9 @@ export class PlaybackQueue {
       this.playing = false;
       this.current = null;
       this._level = 0;
+      const drained = this.onDrained;
+      this.onDrained = null;
+      drained?.();
       return;
     }
     const buffer = this.ctx.createBuffer(1, chunk.length, this.bufferRate);
@@ -153,6 +163,7 @@ export class PlaybackQueue {
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(this.ctx.destination);
+    source.connect(this.analyser);
     this.current = source;
     this._level = calculateRms(chunk);
     source.onended = () => {
@@ -160,6 +171,16 @@ export class PlaybackQueue {
       this.playNext();
     };
     source.start();
+  }
+
+  /**
+   * Run `cb` once everything queued has been heard, or now if nothing is playing.
+   * The provider finishes sending a reply well before the visitor finishes hearing
+   * it. Dropped by `stop()` and by further audio.
+   */
+  whenDrained(cb: () => void): void {
+    if (this.playing) this.onDrained = cb;
+    else cb();
   }
 
   /** Barge-in: stop now and drop anything queued. */
@@ -173,6 +194,7 @@ export class PlaybackQueue {
       }
       this.current = null;
     }
+    this.onDrained = null;
     this.queue = [];
     this.playing = false;
     this._level = 0;

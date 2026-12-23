@@ -14,6 +14,7 @@
 // never underruns; on underrun (a chunk arrives after its slot passed) the
 // stream re-anchors with the same lead — one gap, not a crackle.
 
+import { createVoiceAnalyser } from "./spectrum";
 import { calculateRms } from "./xai-audio";
 
 interface ScheduledChunk {
@@ -24,6 +25,8 @@ interface ScheduledChunk {
 }
 
 export class ScheduledPlaybackQueue {
+  /** Passive tap on what is playing, for the waveform. */
+  readonly analyser: AnalyserNode;
   private ctx: AudioContext;
   private readonly leadS: number;
   /** Context-clock position where the next chunk will be scheduled. */
@@ -34,6 +37,7 @@ export class ScheduledPlaybackQueue {
   constructor(ctx: AudioContext, leadMs = 160) {
     this.ctx = ctx;
     this.leadS = leadMs / 1000;
+    this.analyser = createVoiceAnalyser(ctx);
   }
 
   enqueue(chunk: Float32Array): void {
@@ -47,6 +51,7 @@ export class ScheduledPlaybackQueue {
     const src = this.ctx.createBufferSource();
     src.buffer = buffer;
     src.connect(this.ctx.destination);
+    src.connect(this.analyser);
 
     const entry: ScheduledChunk = {
       start: this.nextTime,

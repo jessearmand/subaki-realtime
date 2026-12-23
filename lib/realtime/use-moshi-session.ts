@@ -28,6 +28,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Persona } from "@/lib/data";
 import type { CallState, SessionTurn } from "./types";
 import { createMicCapture, micFailureCaption, type MicCapture } from "./mic-capture";
+import { readAnalyserBands, type ReadBands } from "./spectrum";
 import { resolveMoshiAgent } from "./moshi-agent";
 import { ScheduledPlaybackQueue } from "./scheduled-playback";
 import { calculateRms, float32ToPcm16Bytes, pcm16BytesToFloat32 } from "./xai-audio";
@@ -59,6 +60,7 @@ export interface MoshiSession {
   setMuted: (muted: boolean) => void;
   getInputVolume: () => number;
   getOutputVolume: () => number;
+  readOutputBands: ReadBands;
 }
 
 export function useMoshiSession(active: boolean, persona?: Persona): MoshiSession {
@@ -314,6 +316,10 @@ export function useMoshiSession(active: boolean, persona?: Persona): MoshiSessio
     () => Math.min(1, (playbackRef.current?.level ?? 0) * VOL_GAIN),
     [],
   );
+  const readOutputBands = useCallback<ReadBands>(
+    (out) => readAnalyserBands(playbackRef.current?.analyser ?? null, out),
+    [],
+  );
 
   // Hang up + reset if the provider is switched away mid-session.
   useEffect(() => {
@@ -341,7 +347,19 @@ export function useMoshiSession(active: boolean, persona?: Persona): MoshiSessio
       setMuted,
       getInputVolume,
       getOutputVolume,
+      readOutputBands,
     }),
-    [callState, turns, caption, start, stop, interrupt, setMuted, getInputVolume, getOutputVolume],
+    [
+      callState,
+      turns,
+      caption,
+      start,
+      stop,
+      interrupt,
+      setMuted,
+      getInputVolume,
+      getOutputVolume,
+      readOutputBands,
+    ],
   );
 }

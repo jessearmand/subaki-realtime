@@ -20,6 +20,7 @@ import { apiFetch, requestFailureCaption } from "@/lib/auth/api-fetch";
 import type { Persona } from "@/lib/data";
 import type { Lang } from "@/lib/lang";
 import type { CallState, SessionTurn } from "./types";
+import { readAnalyserBands, type ReadBands } from "./spectrum";
 import { FIRECRAWL_TOOL_GUIDANCE, firecrawlMcpTool, resolveOpenaiAgent } from "./openai-agent";
 import type { RealtimeToolConfig } from "./openai-agent";
 
@@ -36,6 +37,7 @@ export interface OpenaiSession {
   setMuted: (muted: boolean) => void;
   getInputVolume: () => number;
   getOutputVolume: () => number;
+  readOutputBands: ReadBands;
 }
 
 type OpenaiEvent = {
@@ -121,6 +123,8 @@ export function useOpenaiSession(
   const ctxRef = useRef<AudioContext | null>(null);
   const inAnalyserRef = useRef<AnalyserNode | null>(null);
   const outAnalyserRef = useRef<AnalyserNode | null>(null);
+  /** Agent audio is playing, which outlasts `response.done`. */
+  const outputPlayingRef = useRef(false);
   const inBufRef = useRef<Float32Array<ArrayBuffer> | null>(null);
   const outBufRef = useRef<Float32Array<ArrayBuffer> | null>(null);
 
@@ -189,6 +193,7 @@ export function useOpenaiSession(
     }
     inAnalyserRef.current = null;
     outAnalyserRef.current = null;
+    outputPlayingRef.current = false;
     inBufRef.current = null;
     outBufRef.current = null;
     configuredRef.current = false;
@@ -494,6 +499,8 @@ export function useOpenaiSession(
         configure();
       };
 
+      const endSpeaking = () => setCallState((s) => (s === "speaking" ? "listening" : s));
+
       dc.onmessage = (event) => {
         if (ended()) return;
         let msg: OpenaiEvent;
@@ -521,7 +528,8 @@ export function useOpenaiSession(
             break;
           case "response.done":
             finalizeAgent(msg.response?.id ?? msg.response_id);
-            if (stateRef.current === "speaking") setCallState("listening");
+            // Usually the audio tail is still playing; `stopped` ends it below.
+            if (!outputPlayingRef.current) endSpeaking();
             break;
           case "input_audio_buffer.speech_started":
             // With barge-in on (`interrupt_response: true`) the server truncates
@@ -547,6 +555,8 @@ export function useOpenaiSession(
             // as a user turn and answered. With barge-in on, the mic stays open
             // so the user can talk over the agent.
             if (!bargeInRef.current) setMicGated(true);
+            outputPlayingRef.current = true;
+            if (stateRef.current !== "interrupted") setCallState("speaking");
             break;
           case "output_audio_buffer.stopped":
           case "output_audio_buffer.cleared":
@@ -554,6 +564,8 @@ export function useOpenaiSession(
             // Gate off here rather than at response.done: generation finishes
             // while the audio tail is still playing, and that tail is the echo.
             setMicGated(false);
+            outputPlayingRef.current = false;
+            endSpeaking();
             break;
           case "conversation.item.input_audio_transcription.delta":
             if (msg.delta) pushUserDelta(msg.delta);
@@ -697,6 +709,10 @@ export function useOpenaiSession(
     () => analyserLevel(outAnalyserRef.current, outBufRef.current),
     [],
   );
+  const readOutputBands = useCallback<ReadBands>(
+    (out) => readAnalyserBands(outAnalyserRef.current, out),
+    [],
+  );
 
   // Reflect a barge-in toggle flip into a live session — `session.update` is a
   // merge, so only turn_detection needs resending. No-ops until configured
@@ -746,7 +762,19 @@ export function useOpenaiSession(
       setMuted,
       getInputVolume,
       getOutputVolume,
+      readOutputBands,
     }),
-    [callState, turns, caption, start, stop, interrupt, setMuted, getInputVolume, getOutputVolume],
+    [
+      callState,
+      turns,
+      caption,
+      start,
+      stop,
+      interrupt,
+      setMuted,
+      getInputVolume,
+      getOutputVolume,
+      readOutputBands,
+    ],
   );
 }

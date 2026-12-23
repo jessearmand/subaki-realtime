@@ -22,6 +22,7 @@ import { appendTranscriptDelta, type LiveTurn } from "@/lib/conversations/live-t
 import { syncAccount } from "@/lib/auth/client";
 import { LiveConnection, type LiveServerEvent } from "./live-connection";
 import { isLive, type CallState, type SessionTurn } from "./types";
+import type { ReadBands } from "./spectrum";
 
 // Output level above this counts as the agent speaking; below it for
 // SPEAKING_HOLD_MS, the agent has stopped.
@@ -55,6 +56,7 @@ export interface OpenaiLiveSession {
   setMuted: (muted: boolean) => void;
   getInputVolume: () => number;
   getOutputVolume: () => number;
+  readOutputBands: ReadBands;
 }
 
 export interface OpenaiLiveOptions {
@@ -311,6 +313,10 @@ export function useOpenaiLiveSession(
 
   const getInputVolume = useCallback(() => connRef.current?.inputLevel() ?? 0, []);
   const getOutputVolume = useCallback(() => connRef.current?.outputLevel() ?? 0, []);
+  const readOutputBands = useCallback<ReadBands>(
+    (out) => connRef.current?.readOutputBands(out) ?? false,
+    [],
+  );
 
   // Between calls, an armed resume shows the earlier call's turns.
   useEffect(() => {
@@ -361,7 +367,19 @@ export function useOpenaiLiveSession(
       setMuted,
       getInputVolume,
       getOutputVolume,
+      readOutputBands,
     }),
-    [callState, turns, caption, start, stop, interrupt, setMuted, getInputVolume, getOutputVolume],
+    [
+      callState,
+      turns,
+      caption,
+      start,
+      stop,
+      interrupt,
+      setMuted,
+      getInputVolume,
+      getOutputVolume,
+      readOutputBands,
+    ],
   );
 }

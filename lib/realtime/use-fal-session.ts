@@ -34,6 +34,7 @@ import type { Persona } from "@/lib/data";
 import { GreetingGate } from "./greeting-gate";
 import type { CallState, SessionTurn } from "./types";
 import { createMicCapture, micFailureCaption, type MicCapture } from "./mic-capture";
+import { readAnalyserBands, type ReadBands } from "./spectrum";
 import { resolveFalAgent } from "./fal-agent";
 import { ScheduledPlaybackQueue } from "./scheduled-playback";
 import { calculateRms, float32ToPcm16Bytes, pcm16BytesToFloat32 } from "./xai-audio";
@@ -61,6 +62,7 @@ export interface FalSession {
   setMuted: (muted: boolean) => void;
   getInputVolume: () => number;
   getOutputVolume: () => number;
+  readOutputBands: ReadBands;
 }
 
 type FalResult = {
@@ -375,6 +377,10 @@ export function useFalSession(active: boolean, persona?: Persona): FalSession {
     () => Math.min(1, (playbackRef.current?.level ?? 0) * VOL_GAIN),
     [],
   );
+  const readOutputBands = useCallback<ReadBands>(
+    (out) => readAnalyserBands(playbackRef.current?.analyser ?? null, out),
+    [],
+  );
 
   // Hang up + reset if the provider is switched away from fal mid-session.
   useEffect(() => {
@@ -402,7 +408,19 @@ export function useFalSession(active: boolean, persona?: Persona): FalSession {
       setMuted,
       getInputVolume,
       getOutputVolume,
+      readOutputBands,
     }),
-    [callState, turns, caption, start, stop, interrupt, setMuted, getInputVolume, getOutputVolume],
+    [
+      callState,
+      turns,
+      caption,
+      start,
+      stop,
+      interrupt,
+      setMuted,
+      getInputVolume,
+      getOutputVolume,
+      readOutputBands,
+    ],
   );
 }

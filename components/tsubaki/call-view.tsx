@@ -10,6 +10,7 @@ import {
 } from "./glyphs";
 import { OrbVisualizer } from "./orb-visualizer";
 import { Bars } from "./bars";
+import { Waveform } from "./waveform";
 import { ScrollArea } from "./scroll-area";
 import { ToolsButton } from "./tools-button";
 import { StreamingText } from "./streaming-text";
@@ -126,12 +127,19 @@ export function CallView({
                   only when the user presses SEND (cascade STT, half-duplex). */}
               {canSendTurn && sendTurnEnabled && <div className="tb-orb-hold" />}
             </div>
-            {/* The slot keeps its height in every state. Mounting the bars only
-                while listening re-centred the column and moved the orb each time
-                the state flipped, which is several times in one agent reply. */}
+            {/* Bars while listening, the agent's waveform while speaking. The slot
+                keeps its height in every state: sizing it to its content re-centred
+                the column and moved the orb each time the state flipped, which is
+                several times in one agent reply. */}
             <div className="tb-orb-bars">
               {(callState === "listening" || callState === "interrupted") && (
                 <Bars callState={callState} count={10} />
+              )}
+              {callState === "speaking" && (
+                <Waveform
+                  readOutputBands={session.readOutputBands}
+                  getOutputVolume={session.getOutputVolume}
+                />
               )}
             </div>
             <div className="tb-call-state">

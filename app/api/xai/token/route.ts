@@ -15,7 +15,7 @@ export const runtime = "nodejs";
 // Never cache a freshly-minted secret.
 export const dynamic = "force-dynamic";
 
-const CLIENT_SECRETS_URL = "https://api.x.ai/v1/realtime/client_secrets";
+const CLIENT_SECRETS_URL = "https://api.grok.com/v1/realtime/client_secrets";
 const TOKEN_TTL_SECONDS = 300;
 
 export async function POST(req: Request): Promise<Response> {

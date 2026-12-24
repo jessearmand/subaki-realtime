@@ -11,7 +11,8 @@
 //     answering in Japanese from its history.
 //   - Japanese: the Japanese rule, plus the opening direction swapped for one
 //     that elicits the persona's Japanese greeting.
-// (OpenAI additionally takes a transcription language hint — see openai-agent.ts.)
+// (OpenAI and xAI additionally take a hint for transcribing the user — see
+// openai-agent.ts and xai-agent.ts.)
 //
 // ElevenLabs does NOT go through here: it routes Japanese to a dedicated JA
 // agent with its own JA prompt and cast voice (elevenlabs-agent.ts).

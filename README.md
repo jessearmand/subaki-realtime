@@ -183,7 +183,7 @@ only return calls that are yours.
 ## Wiring the real xAI Grok provider
 
 xAI's realtime API is **WebSocket-only** (no native browser WebRTC). The browser
-connects directly to `wss://api.x.ai/v1/realtime`, authenticated by a short-lived
+connects directly to `wss://api.grok.com/v1/realtime`, authenticated by a short-lived
 **ephemeral client-secret** minted server-side at `POST /api/xai/token` — the
 secret `XAI_API_KEY` never reaches the client.
 
@@ -194,7 +194,7 @@ Everything declarative (model, voice, multi-line instructions, opening line,
 tools) lives in a typed config module — **`lib/realtime/xai-agent.ts`** — the way
 ElevenLabs keeps each agent in `agent_configs/*.json`. It's a shared `BASE`
 (model/tools/turn-detection) plus a **per-persona** map: each app persona
-(`ARIA`/`ONYX`/`SAGE`/`NOVA`/`ECHO`/`CIPHER`) maps to a Grok voice + its own
+(`ARIA`/`ONYX`/`SAGE`/`NOVA`/`ECHO`/`CIPHER`/`VESPER`) maps to a Grok voice + its own
 prompt + greeting. The selected persona drives the live session via
 `resolveXaiAgent(personaId)`. Edit that file to personalize — no env strings.
 

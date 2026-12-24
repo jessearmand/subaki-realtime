@@ -18,6 +18,7 @@ import { resolveCascadeAgent } from "./cascade-agent";
 import { MistralStt } from "./mistral-stt";
 import { DEFAULT_STT_BACKEND_ID, DEFAULT_TTS_BACKEND_ID, resolveSttBackend } from "./voice-config";
 import type { CallState, SessionTurn } from "./types";
+import type { ReadBands } from "./spectrum";
 
 // Local WS proxy that adds the Mistral Bearer header the browser can't set.
 // Public (non-secret) URL; override with NEXT_PUBLIC_MISTRAL_STT_WS.
@@ -54,6 +55,7 @@ export interface CascadeSession {
   setMuted: (muted: boolean) => void;
   getInputVolume: () => number;
   getOutputVolume: () => number;
+  readOutputBands: ReadBands;
 }
 
 // ── Minimal Web Speech typings (not in the standard DOM lib) ──────────────────
@@ -111,6 +113,10 @@ function nextClause(buf: string): [string, string] | null {
   }
   return null;
 }
+
+// Clauses play in a plain <audio> element or through speechSynthesis, neither of
+// which is analysed; the waveform approximates from the output level instead.
+const readOutputBands: ReadBands = () => false;
 
 export function useCascadeSession(
   active: boolean,
@@ -696,6 +702,7 @@ export function useCascadeSession(
       setMuted,
       getInputVolume,
       getOutputVolume,
+      readOutputBands,
     }),
     [
       callState,

@@ -38,6 +38,29 @@ export async function searchAccess(caller: Caller): Promise<SearchAccess | null>
   return token ? { kind: "oauth", token } : null;
 }
 
+// A link or image target: no spaces, one level of brackets, maybe a "title".
+const TARGET = String.raw`\((?:[^\s()]|\([^\s()]*\))*(?:\s+"[^"]*")?\)`;
+const IMAGE = new RegExp(String.raw`!\[[^\]]*\]${TARGET}`, "g");
+const LINK_END = new RegExp(String.raw`\]${TARGET}`, "g");
+
+/**
+ * Page excerpts arrive as Markdown, and on a news page most of it is link and
+ * image addresses. Keep the words: they are what the snippet's length is for,
+ * and a voice must not read an address out.
+ */
+export function plainText(markdown: string): string {
+  return markdown
+    .replace(IMAGE, " ")
+    .replace(LINK_END, " ") // images can sit inside links, so close links on their own
+    .replace(/https?:\/\/[^\s<>()[\]]+/g, " ")
+    .replace(/<br\s*\/?>/gi, " ")
+    .replace(/\\+(?=\s|$)/g, " ") // Markdown line breaks
+    .replace(/^\s*(?:#{1,6}|[-*])\s+/gm, "")
+    .replace(/\*\*|[[\]]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /** `data.web` of a Firecrawl search response, keeping only what a voice model can use. */
 export function parseResults(body: unknown): SearchResult[] {
   const web = (body as { data?: { web?: unknown } } | null)?.data?.web;
@@ -47,7 +70,10 @@ export function parseResults(body: unknown): SearchResult[] {
     .map((r) => ({
       title: text(r?.title),
       url: text(r?.url),
-      snippet: text(r?.description).slice(0, MAX_SNIPPET_CHARS),
+      snippet: (typeof r?.description === "string" ? plainText(r.description) : "").slice(
+        0,
+        MAX_SNIPPET_CHARS,
+      ),
     }))
     .filter((r) => r.title || r.snippet)
     .slice(0, MAX_RESULTS);

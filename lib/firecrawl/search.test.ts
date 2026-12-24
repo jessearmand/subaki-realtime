@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { randomBytes } from "node:crypto";
 import { writeSecret } from "@/lib/keys/store";
 import { MAX_SEARCH_QUERY_CHARS, searchQueryFrom } from "./config";
-import { formatResults, parseResults, searchAccess, searchWeb } from "./search";
+import { formatResults, parseResults, plainText, searchAccess, searchWeb } from "./search";
 
 const ENV = ["TSUBAKI_MASTER_KEY", "ARCHIL_API_KEY", "FIRECRAWL_API_KEY"] as const;
 const saved = Object.fromEntries(ENV.map((name) => [name, process.env[name]]));
@@ -102,4 +102,30 @@ test("odd results and queries are tolerated", () => {
   expect(searchQueryFrom("nope")).toBeNull();
   expect(searchQueryFrom({ query: " " })).toBeNull();
   expect(searchQueryFrom({ query: "x".repeat(999) })).toHaveLength(MAX_SEARCH_QUERY_CHARS);
+});
+
+describe("plainText", () => {
+  test("keeps the words of links and drops images and addresses", () => {
+    expect(plainText("## [Top](https://a.example/t?x=1)\n- [嵐 接近](https://a.example/1)")).toBe(
+      "Top 嵐 接近",
+    );
+    // A news card: an image and line breaks inside one link.
+    expect(
+      plainText(
+        "- [![A (b)](https://i.example/a_(1).jpg)\\\n\\\n**Storm** hits\\\n\\\n18:09](https://a.example/2)",
+      ),
+    ).toBe("Storm hits 18:09");
+    expect(plainText('see https://a.example/x, or [this](/y "Title") now')).toBe("see or this now");
+  });
+
+  test("leaves ordinary text alone", () => {
+    const text = "f(x) costs $5 (about 3 * 2) - really #1, snake_case";
+    expect(plainText(text)).toBe(text);
+  });
+
+  test("runs before the length cut, so addresses don't use up the snippet", () => {
+    const link = `[word](https://a.example/${"x".repeat(300)}) `;
+    const web = [{ title: "t", url: "https://a.example", description: link.repeat(5) }];
+    expect(parseResults({ data: { web } })[0].snippet).toBe("word word word word word");
+  });
 });

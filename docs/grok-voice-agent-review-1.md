@@ -1,5 +1,7 @@
 # Exploration & Improvement Suggestions Plan: xAI Voice Agent Persona Configuration
 
+> **Superseded (2026-12-24).** Kept as history. Model names, docs addresses, limits and the notes on language below are out of date; the current facts are in [xai-voice-agent-api.md](./xai-voice-agent-api.md). The status table is up to date.
+
 **Date**: 2026-05 (exploration) · **Updated**: 2026-06-03 (implementation status) · **Docs refresh**: 2026-08-10 (language + stale facts)  
 **Status**: Exploration complete. **High-priority follow-ups implemented** in commit `ae857c7` (`feat/grok-voice-agent`). No further code changes planned unless optional/roadmap items are explicitly requested.  
 **Scope**: Review of `lib/realtime/xai-agent.ts` + persona-driven Grok voice config, cross-referenced against official xAI docs (voice overview + custom-voices) and local xAI Cookbook (`~/Develop/xai-cookbook/voice-examples/` + related).
@@ -10,12 +12,12 @@
 |---|------------|--------|
 | 1 | Parallel mic + early audio buffering | **Done** — `EarlyAudioBuffer` in `lib/realtime/xai-audio.ts`; capture starts on CALL in parallel with token/WS; flush on `session.updated` before greeting (`ae857c7`) |
 | 2 | Per-persona VAD presets | **Done** — `VAD_SNAPPY` / `VAD_RELAXED` / `VAD_PATIENT` in `lib/realtime/xai-agent.ts` (`ae857c7`) |
-| 3 | Model pinning | **Deferred** — still `grok-voice-latest` (acceptable for dev) |
+| 3 | Model pinning | **Declined** — `grok-voice-latest` is kept on purpose (now `grok-voice-3.0`) |
 | 4 | Custom voices (product + console) | **Partial** — `XaiVoice` widened to full built-in roster + `(string & {})` for custom IDs; runtime already passes `agent.voice`. Create/list UI and per-persona clone workflow still roadmap |
 | 5 | Prompt compression | **Deferred** — persona copy realigned in `30e051b`, not a think-fast compression pass |
 | 6 | Event/tooling robustness | **Deferred** — future-proofing |
 | 7 | Minor nice-to-haves | **Deferred** |
-| — | Multilingual / Japanese S2S | **Docs only (2026-08-10)** — no API `language` on realtime; pin via `instructions` + `firstMessage`. See [xai-voice-agent-api.md](./xai-voice-agent-api.md#multilingual--japanese-s2s) |
+| — | Multilingual / Japanese S2S | **Done** — the app's language switch sets it through the prompt, and Japanese sessions send `language_hint` for transcription. See [xai-voice-agent-api.md](./xai-voice-agent-api.md#multilingual--japanese-s2s) |
 
 Persona/voice alignment (`30e051b`) predates the parallel/VAD work and is separate from this backlog.
 

@@ -11,7 +11,14 @@ import { ConversationsView } from "./conversations-view";
 import { SettingsView } from "./settings-view";
 import { TweaksPanel } from "./tweaks-panel";
 import { RoutingNotice } from "./routing-notice";
-import { PROVIDERS, TOOLS_DEFAULT, resolvePersona, type Provider, type Tool } from "@/lib/data";
+import {
+  PROVIDERS,
+  TOOLS_DEFAULT,
+  resolvePersona,
+  toolsForProvider,
+  type Provider,
+  type Tool,
+} from "@/lib/data";
 import type { Lang } from "@/lib/lang";
 import { findPersona } from "@/lib/personas";
 import { usePersona } from "@/hooks/use-persona";
@@ -60,6 +67,8 @@ export function AppShell() {
     });
   }, []);
   const memoryEnabled = tools.find((tool) => tool.name === "memory.recall")?.on ?? true;
+  const webSearch = tools.find((tool) => tool.name === "search.web")?.on ?? true;
+  const shownTools = toolsForProvider(tools, provider);
 
   const session = useRealtimeSession({
     provider,
@@ -70,6 +79,7 @@ export function AppShell() {
     pushToTalk: tweaks.pushToTalk,
     resume: resume.armed,
     memoryEnabled,
+    webSearch,
   });
   useSpendResumeAfterCall(resume, session.callState, routing.restartPending);
   // What the UI shows as the active model — tracks the LM picker for cascade.
@@ -133,7 +143,7 @@ export function AppShell() {
                 lang={lang}
                 setLang={setLang}
                 compact={isMobile}
-                tools={tools}
+                tools={shownTools}
                 resuming={resume.armed}
                 onClearResume={resume.clear}
               />
@@ -172,7 +182,7 @@ export function AppShell() {
                 accent={tweaks.accent}
                 lang={lang}
                 setLang={setLang}
-                tools={tools}
+                tools={shownTools}
                 setTools={setTools}
                 muted={session.muted}
                 onMutedChange={(m) => {

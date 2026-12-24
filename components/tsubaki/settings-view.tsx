@@ -167,6 +167,7 @@ export function SettingsView({
               key={tool.name}
               name={tool.name}
               label={tool.label}
+              labelKey={tool.labelKey}
               on={tool.on}
               preview={tool.preview}
               onToggle={() => toggleTool(tool.name)}

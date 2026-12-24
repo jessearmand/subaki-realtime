@@ -77,6 +77,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "caption.webrtcFailed": "— could not establish WebRTC session —",
     "caption.endingSoon": "— session ending soon —",
     "caption.searching": "searching the web…",
+    "caption.searchFailed": "— web tool call failed —",
     "caption.wakingLocal": "waking the local model…",
     "transcript.live": "LIVE TRANSCRIPT",
     "transcript.turns": "{n} TURNS",
@@ -263,6 +264,9 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "switch.on": "ON",
     "tool.on": "● ON",
     "tool.off": "○ OFF",
+    "tool.search.web": "Web search · Firecrawl",
+    "tool.search.web.builtin": "Web search · built-in",
+    "tool.search.web.none": "Web search · not on this transport",
   },
 
   ja: {
@@ -324,6 +328,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "caption.webrtcFailed": "— WebRTC セッションを確立できません —",
     "caption.endingSoon": "— まもなくセッションが終了します —",
     "caption.searching": "ウェブを検索中…",
+    "caption.searchFailed": "— ウェブ検索に失敗しました —",
     "caption.wakingLocal": "ローカルモデルを起動中…",
     "transcript.live": "ライブ文字起こし",
     "transcript.turns": "{n} ターン",
@@ -516,7 +521,9 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "switch.on": "オン",
     "tool.on": "● オン",
     "tool.off": "○ オフ",
-    "tool.search.web": "ウェブ検索 · Tavily",
+    "tool.search.web": "ウェブ検索 · Firecrawl",
+    "tool.search.web.builtin": "ウェブ検索 · モデル内蔵",
+    "tool.search.web.none": "ウェブ検索 · この接続では使えません",
     "tool.screen.capture": "スクリーンショット · 画面取得",
     "tool.shell.exec": "シェル実行 · サンドボックス",
     "tool.memory.recall": "長期記憶 · mem0",
@@ -561,6 +568,7 @@ const CAPTION_KEYS: Record<string, string> = {
   "— could not establish WebRTC session —": "caption.webrtcFailed",
   "— session ending soon —": "caption.endingSoon",
   "searching the web…": "caption.searching",
+  "— web tool call failed —": "caption.searchFailed",
   "waking the local model…": "caption.wakingLocal",
 };
 

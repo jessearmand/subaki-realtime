@@ -64,7 +64,7 @@ export function ToolsButton({
               <div key={tool.name} className="tb-tools-pop-row">
                 <span className="tb-tools-pop-name">{tool.name}</span>
                 <span className="tb-tools-pop-label">
-                  {t(`tool.${tool.name}`, null, tool.label)}
+                  {t(tool.labelKey ?? `tool.${tool.name}`, null, tool.label)}
                   {tool.preview && <PreviewTag />}
                 </span>
               </div>

@@ -97,11 +97,19 @@ export interface Provider {
   engine?: "elevenlabs" | "xai" | "openai" | "openai-live" | "gemini" | "cascade" | "fal" | "moshi";
   /** Japanese support level; absent ⇒ none. */
   ja?: JaSupport;
+  /**
+   * How the search.web tool runs here. "builtin": the voice model's own web
+   * search. "firecrawl": it has none but can call tools, so our Firecrawl search
+   * is its tool (needs a key or connection). Absent ⇒ the model takes no tools.
+   */
+  search?: "builtin" | "firecrawl";
 }
 
 export interface Tool {
   name: string;
   label: string;
+  /** i18n key of the label, when it isn't `tool.<name>`. */
+  labelKey?: string;
   on: boolean;
   /** Still a mock: shown, toggleable, but not wired to a live backend. */
   preview?: boolean;
@@ -265,6 +273,7 @@ export const PROVIDERS: Provider[] = [
     exec: "remote",
     note: "Default. Unfiltered, no-nonsense response style.",
     engine: "xai",
+    search: "builtin",
     ja: "prompt",
   },
   {
@@ -274,6 +283,7 @@ export const PROVIDERS: Provider[] = [
     exec: "remote",
     note: "Best general performance.",
     engine: "openai",
+    search: "firecrawl",
     ja: "prompt",
   },
   {
@@ -285,6 +295,7 @@ export const PROVIDERS: Provider[] = [
     exec: "remote",
     note: "Full-duplex GPT-Live. Native Japanese voices. Stores calls and remembers you.",
     engine: "openai-live",
+    search: "builtin",
     ja: "voice",
   },
   {
@@ -295,6 +306,7 @@ export const PROVIDERS: Provider[] = [
     exec: "remote",
     note: "Best voice fidelity. One platform agent per persona, per language.",
     engine: "elevenlabs",
+    search: "firecrawl",
     ja: "agent",
   },
   {
@@ -304,6 +316,7 @@ export const PROVIDERS: Provider[] = [
     exec: "remote",
     note: "Lowest first-token latency. Video input.",
     engine: "gemini",
+    search: "builtin",
     ja: "prompt",
   },
   {
@@ -313,6 +326,7 @@ export const PROVIDERS: Provider[] = [
     exec: "local / remote",
     note: "STT→LM→TTS cascade. Every leg cloud (HF/Mistral) or on-device (llama-server + mlx-audio).",
     engine: "cascade",
+    search: "firecrawl",
   },
   {
     id: "fal",
@@ -333,12 +347,20 @@ export const PROVIDERS: Provider[] = [
 ];
 
 export const TOOLS_DEFAULT: Tool[] = [
-  { name: "search.web", label: "Web search · Tavily", on: true, preview: true },
+  // Live: the voice model's own search, else Firecrawl (Provider.search). Off disables both.
+  { name: "search.web", label: "Web search · Firecrawl", on: true },
   { name: "screen.capture", label: "Screenshot · screen grab", on: true, preview: true },
   { name: "shell.exec", label: "Shell exec · sandboxed", on: false, preview: true },
   // Live: mem0 recall + ingest on ElevenLabs and OPENAI LIVE calls (lib/memory/). Off skips both.
   { name: "memory.recall", label: "Long-term memory · mem0", on: true },
 ];
+
+/** The tools as the UI lists them: search.web says what runs it on this transport. */
+export function toolsForProvider(tools: Tool[], provider: Provider): Tool[] {
+  if (provider.search === "firecrawl") return tools;
+  const labelKey = provider.search ? "tool.search.web.builtin" : "tool.search.web.none";
+  return tools.map((tool) => (tool.name === "search.web" ? { ...tool, labelKey } : tool));
+}
 
 export const TRANSCRIPT_SCRIPT: TranscriptTurn[] = [
   { who: "agent", text: "Tsubaki online. How can I help you today?" },

@@ -1,13 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useConversation } from "@elevenlabs/react";
+import { useConversation, useConversationClientTool } from "@elevenlabs/react";
 import { TRANSCRIPT_SCRIPT, type Persona, type Provider } from "@/lib/data";
 import type { Lang } from "@/lib/lang";
 import type { CallState, SessionApi, SessionTurn } from "./types";
 import { useElevenLabsMemory } from "@/lib/memory/use-elevenlabs-memory";
 import { formatResumeUpdate } from "@/lib/conversations/resume";
 import type { ConversationDetail } from "@/lib/conversations/types";
+import { runWebSearch } from "@/lib/firecrawl/client";
+import { SEARCH_UNAVAILABLE, WEB_SEARCH_TOOL_NAME } from "@/lib/firecrawl/config";
 import { resolveElevenLabsAgentId } from "./elevenlabs-agent";
 import { mintElevenLabsToken } from "./elevenlabs-token";
 import { useXaiSession } from "./use-xai-session";
@@ -76,6 +78,7 @@ export function useRealtimeSession({
   pushToTalk,
   resume = null,
   memoryEnabled = true,
+  webSearch = true,
 }: {
   provider: Provider;
   persona?: Persona;
@@ -101,6 +104,12 @@ export function useRealtimeSession({
   resume?: ConversationDetail | null;
   /** ElevenLabs and OPENAI LIVE: long-term memory (the memory.recall tool). */
   memoryEnabled?: boolean;
+  /**
+   * The search.web tool. Each engine uses its model's own web search where there
+   * is one, and Firecrawl where there isn't (Provider.search). Read when a call
+   * starts; the cascade and ElevenLabs read it at each turn or search.
+   */
+  webSearch?: boolean;
 }): SessionApi {
   const engine = provider.engine;
   const isReal = !!engine;
@@ -153,17 +162,37 @@ export function useRealtimeSession({
   });
 
   conversationRef.current = conversation;
+  // The agents' web_search client tool (scripts/elevenlabs/web-search-tool.ts).
+  // The agent waits for the answer, so "off" is answered too.
+  useConversationClientTool(WEB_SEARCH_TOOL_NAME, async (args) => {
+    if (!webSearch) return SEARCH_UNAVAILABLE;
+    setCaption("searching the web…");
+    return runWebSearch(args, lang);
+  });
   const { status, mode, isSpeaking, startSession, endSession } = conversation;
 
   // ── Custom real engines (own WebSocket / WebRTC, shared interface) ─────────
-  const xai = useXaiSession(engine === "xai", persona, lang);
-  const openai = useOpenaiSession(engine === "openai", persona, voiceBargeIn ?? false, lang);
+  const xai = useXaiSession(engine === "xai", persona, lang, webSearch);
+  const openai = useOpenaiSession(
+    engine === "openai",
+    persona,
+    voiceBargeIn ?? false,
+    lang,
+    webSearch,
+  );
   const openaiLive = useOpenaiLiveSession(engine === "openai-live", persona, lang, {
     memoryEnabled,
+    webSearch,
     resume: engine === "openai-live" ? resume : null,
   });
-  const gemini = useGeminiSession(engine === "gemini", persona, lang);
-  const cascade = useCascadeSession(engine === "cascade", persona, lmModelId, pushToTalk ?? false);
+  const gemini = useGeminiSession(engine === "gemini", persona, lang, webSearch);
+  const cascade = useCascadeSession(
+    engine === "cascade",
+    persona,
+    lmModelId,
+    pushToTalk ?? false,
+    webSearch,
+  );
   const fal = useFalSession(engine === "fal", persona);
   const moshi = useMoshiSession(engine === "moshi", persona);
   // Whichever custom engine is active owns the session; null ⇒ ElevenLabs/mock.

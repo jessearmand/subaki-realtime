@@ -10,7 +10,7 @@
 // It then stores a call record for the visitor and attaches a sideband that
 // records the transcript until the call closes (live-capture.ts).
 //
-// POST { sdp, personaId, lang, memory?, resumeId? }; the visitor is the
+// POST { sdp, personaId, lang, memory?, webSearch?, resumeId? }; the visitor is the
 // signed-in account's (lib/auth/account.ts), never one from the body.
 //   → { sdp, callId, greeting }   callId is null when the call isn't stored.
 // Storage and memory never fail or noticeably delay the call.
@@ -29,7 +29,7 @@ import { missingKeyMessage, resolveKey } from "@/lib/keys/resolve";
 import { isLiveCallId, newLiveCallId } from "@/lib/memory/ids";
 import { ingestLiveCall } from "@/lib/memory/live-ingest";
 import { listRecentMemories, mem0ApiKey } from "@/lib/memory/mem0-rest";
-import { resolveLiveAgent } from "@/lib/realtime/openai-live-agent";
+import { liveDelegation, resolveLiveAgent } from "@/lib/realtime/openai-live-agent";
 import { archilConfigured } from "@/lib/storage/archil";
 
 export const runtime = "nodejs";
@@ -46,6 +46,7 @@ interface SessionRequest {
   personaId?: unknown;
   lang?: unknown;
   memory?: unknown;
+  webSearch?: unknown;
   resumeId?: unknown;
 }
 
@@ -103,6 +104,7 @@ export async function POST(req: Request): Promise<Response> {
   const visitor = user.visitorId;
   const stored = archilConfigured();
   const wantsMemory = memory === true;
+  const webSearch = body.webSearch === true;
 
   const mem0Key = mem0ApiKey();
   const recall =
@@ -122,7 +124,7 @@ export async function POST(req: Request): Promise<Response> {
       : Promise.resolve(null);
   const [memories, resumed] = await Promise.all([recall, resume]);
 
-  const agent = resolveLiveAgent(persona.id, sessionLang, { resumed: !!resumed });
+  const agent = resolveLiveAgent(persona.id, sessionLang, { resumed: !!resumed, webSearch });
   const input = buildLiveInput({
     memories,
     resume: resumed ? { lang: resumed.lang, transcript: resumed.turns } : null,
@@ -170,9 +172,10 @@ export async function POST(req: Request): Promise<Response> {
           instructions: agent.instructions,
           input,
           audio: { output: { voice: agent.voice.param } },
-          // Client delegation with no backend behind it: the prompt says not to
-          // delegate, and the browser answers a stray delegation anyway.
-          delegation: { type: "client" },
+          // Hosted web search, or (search off) client delegation with no backend
+          // behind it: the prompt then says not to delegate, and the browser
+          // answers a stray delegation anyway.
+          delegation: liveDelegation(webSearch),
         },
         transport: { type: "webrtc", sdp },
       }),

@@ -14,9 +14,14 @@
 // (lib/keys/resolve.ts). A backend with an empty
 // `envKey` is keyless (local llama-server via `mise run lm-local`) — no
 // Authorization header is sent.
+//
+// With `webSearch`, a backend that takes tools (`supportsTools`) and a caller
+// with Firecrawl access, the LM can search the web mid-turn (chat-search.ts).
 
 import { requireUser } from "@/lib/auth/require-user";
 import { missingEnvKeyMessage, resolveEnvKey } from "@/lib/keys/resolve";
+import { formatResults, searchAccess, searchWeb } from "@/lib/firecrawl/search";
+import { SEARCH_CHAT_TOOL, streamSearchTurn, type ChatMessage } from "@/lib/realtime/chat-search";
 import { DEFAULT_LM_MODEL, resolveLmBackend } from "@/lib/realtime/lm-config";
 
 export const runtime = "nodejs";
@@ -30,6 +35,8 @@ interface LlmRequest {
   maxTokens?: number;
   temperature?: number;
   enableThinking?: boolean;
+  /** The search.web tool is on. */
+  webSearch?: boolean;
 }
 
 export async function POST(req: Request): Promise<Response> {
@@ -77,17 +84,32 @@ export async function POST(req: Request): Promise<Response> {
     upstreamBody.chat_template_kwargs = { enable_thinking: body.enableThinking ?? false };
   }
 
-  let upstream: Response;
-  try {
-    upstream = await fetch(backend.url, {
+  const ask = (extra: Record<string, unknown> = {}) =>
+    fetch(backend.url, {
       method: "POST",
       headers: {
         ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
         "Content-Type": "application/json",
         Accept: "text/event-stream",
       },
-      body: JSON.stringify(upstreamBody),
+      body: JSON.stringify({ ...upstreamBody, ...extra }),
+      signal: req.signal,
     });
+
+  const access = body.webSearch === true && backend.supportsTools ? await searchAccess(user) : null;
+  const tools = [SEARCH_CHAT_TOOL];
+
+  let upstream: Response;
+  let searching = !!access;
+  try {
+    upstream = await ask(access ? { tools, tool_choice: "auto" } : {});
+    // The HF router can pick a provider that takes no tools. Talking matters
+    // more than searching, so try once more without them.
+    if (access && (upstream.status === 400 || upstream.status === 422)) {
+      await upstream.body?.cancel();
+      searching = false;
+      upstream = await ask();
+    }
   } catch (err) {
     return Response.json(
       {
@@ -105,8 +127,24 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
-  // Pipe the upstream SSE straight to the client.
-  return new Response(upstream.body, {
+  // Without search, pipe the upstream SSE straight to the client.
+  const stream =
+    access && searching
+      ? streamSearchTurn({
+          first: upstream.body,
+          messages: body.messages,
+          search: async (query) => formatResults(await searchWeb(access, query, "en", req.signal)),
+          followUp: async (messages: ChatMessage[]) => {
+            // The tools stay listed, since the messages now refer to one.
+            const res = await ask({ messages, tools, tool_choice: "none" });
+            if (!res.ok || !res.body) {
+              throw new Error(`${backendId} chat completion failed (${res.status})`);
+            }
+            return res.body;
+          },
+        })
+      : upstream.body;
+  return new Response(stream, {
     status: 200,
     headers: {
       "Content-Type": "text/event-stream; charset=utf-8",

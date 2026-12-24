@@ -17,6 +17,8 @@ export const KEY_PROVIDERS = {
   mistral: { label: "MISTRAL", envKey: "MISTRAL_API_KEY" },
   huggingface: { label: "HUGGING FACE", envKey: "HF_TOKEN" },
   tinker: { label: "TINKER", envKey: "TINKER_API_KEY" },
+  // Not a voice provider: web search for the engines that have none of their own.
+  firecrawl: { label: "FIRECRAWL", envKey: "FIRECRAWL_API_KEY" },
 } as const satisfies Record<string, { label: string; envKey: string }>;
 
 export type ProviderId = keyof typeof KEY_PROVIDERS;

@@ -119,6 +119,8 @@ export function useCascadeSession(
   /** Push-to-talk: disable Silero auto turn-end — only the Send button ends a
    *  turn. Applies live (mid-call) via MistralStt.setAutoEndTurns. */
   pushToTalk = false,
+  /** The search.web tool. Read each turn, so a toggle applies from the next one. */
+  webSearch = true,
 ): CascadeSession {
   const [callState, setCallState] = useState<CallState>("idle");
   const [turns, setTurns] = useState<SessionTurn[]>([]);
@@ -136,6 +138,8 @@ export function useCascadeSession(
 
   const pushToTalkRef = useRef(pushToTalk);
   pushToTalkRef.current = pushToTalk;
+  const webSearchRef = useRef(webSearch);
+  webSearchRef.current = webSearch;
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   // Web Speech push-to-talk: finals buffered here until Send flushes them
@@ -413,6 +417,7 @@ export function useCascadeSession(
             messages: [{ role: "system", content: a.instructions }, ...messagesRef.current],
             maxTokens: a.maxTokens,
             temperature: a.temperature,
+            webSearch: webSearchRef.current,
           }),
           signal: ac.signal,
         });
@@ -436,7 +441,9 @@ export function useCascadeSession(
             if (data === "[DONE]") continue;
             let delta = "";
             try {
-              delta = JSON.parse(data)?.choices?.[0]?.delta?.content ?? "";
+              const event = JSON.parse(data);
+              if (event?.status === "searching") setCaption("searching the web…");
+              delta = event?.choices?.[0]?.delta?.content ?? "";
             } catch {
               continue;
             }

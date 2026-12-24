@@ -136,12 +136,14 @@ export function SwitchRow({ value, onChange }: { value: boolean; onChange: (v: b
 export function ToolRow({
   name,
   label,
+  labelKey = `tool.${name}`,
   on,
   preview,
   onToggle,
 }: {
   name: string;
   label: string;
+  labelKey?: string;
   on: boolean;
   preview?: boolean;
   onToggle: () => void;
@@ -151,7 +153,7 @@ export function ToolRow({
     <button type="button" className={`tb-tool ${on ? "on" : "off"}`} onClick={onToggle}>
       <span className="tb-tool-name">{name}</span>
       <span className="tb-tool-label">
-        {t(`tool.${name}`, null, label)}
+        {t(labelKey, null, label)}
         {preview && <PreviewTag />}
       </span>
       <span className={`tb-tool-status ${on ? "on" : "off"}`}>

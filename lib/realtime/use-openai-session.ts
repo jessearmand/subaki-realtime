@@ -20,7 +20,14 @@ import { apiFetch, requestFailureCaption } from "@/lib/auth/api-fetch";
 import type { Persona } from "@/lib/data";
 import type { Lang } from "@/lib/lang";
 import type { CallState, SessionTurn } from "./types";
-import { FIRECRAWL_TOOL_GUIDANCE, firecrawlMcpTool, resolveOpenaiAgent } from "./openai-agent";
+import { runWebSearch } from "@/lib/firecrawl/client";
+import {
+  FIRECRAWL_TOOL_GUIDANCE,
+  WEB_SEARCH_FUNCTION_TOOL,
+  firecrawlMcpTool,
+  resolveOpenaiAgent,
+} from "./openai-agent";
+import { ToolFollowUp } from "./tool-follow-up";
 import type { RealtimeToolConfig } from "./openai-agent";
 
 const CALLS_URL = "https://api.openai.com/v1/realtime/calls";
@@ -44,7 +51,7 @@ type OpenaiEvent = {
   transcript?: string;
   item_id?: string;
   response_id?: string;
-  response?: { id?: string };
+  response?: { id?: string; status?: string };
   error?: { type?: string; code?: string; message?: string };
   /** Conversation item payload (MCP tool listing / approval / call items). */
   item?: {
@@ -52,6 +59,9 @@ type OpenaiEvent = {
     type?: string;
     name?: string;
     server_label?: string;
+    /** function_call only. */
+    call_id?: string;
+    arguments?: string;
   };
 };
 
@@ -107,6 +117,8 @@ export function useOpenaiSession(
   bargeIn: boolean = false,
   /** Session language — picks the prompt/greeting variant and the transcription hint. */
   lang: Lang = "en",
+  /** The search.web tool: Firecrawl, if the account has access. Read when a call starts. */
+  webSearch: boolean = true,
 ): OpenaiSession {
   const [callState, setCallState] = useState<CallState>("idle");
   const [turns, setTurns] = useState<SessionTurn[]>([]);
@@ -153,6 +165,8 @@ export function useOpenaiSession(
   langRef.current = lang;
   const bargeInRef = useRef(bargeIn);
   bargeInRef.current = bargeIn;
+  const webSearchRef = useRef(webSearch);
+  webSearchRef.current = webSearch;
 
   const teardown = useCallback(() => {
     if (interruptTimerRef.current) {
@@ -348,23 +362,38 @@ export function useOpenaiSession(
     void (async () => {
       const agent = resolveOpenaiAgent(personaRef.current?.id, langRef.current);
 
-      // 0) Kick off the Firecrawl MCP token fetch now; awaited before the SDP
-      // exchange so `configure()` (data-channel open, which is later still)
+      // 0) Ask now how this account can search (Firecrawl MCP or our function
+      // tool); awaited before the SDP exchange so `configure()` (data-channel open, which is later still)
       // sees the resolved value. Tools are strictly optional — any failure
       // (or the OAuth flow never having been run) degrades to a no-tools call.
       // The abort timeout keeps a slow/stuck server-side token refresh off the
       // call-setup path: past the deadline we proceed voice-only rather than
       // hold every OpenAI call at "establishing session…" for an optional tool.
-      const firecrawlAuthPromise: Promise<string | null> = apiFetch("/api/firecrawl/token", {
-        method: "POST",
-        signal: AbortSignal.timeout(3000),
-      })
-        .then(async (res) => {
-          if (!res.ok) return null;
-          const data = (await res.json()) as { authorization?: string };
-          return typeof data.authorization === "string" ? data.authorization : null;
-        })
-        .catch(() => null);
+      const searchToolPromise: Promise<RealtimeToolConfig | null> = webSearchRef.current
+        ? apiFetch("/api/firecrawl/token", { method: "POST", signal: AbortSignal.timeout(3000) })
+            .then(async (res) => {
+              if (!res.ok) return null;
+              const data = (await res.json()) as { mode?: string; authorization?: string };
+              if (data.mode === "function") return WEB_SEARCH_FUNCTION_TOOL;
+              return data.authorization ? firecrawlMcpTool(data.authorization) : null;
+            })
+            .catch(() => null)
+        : Promise.resolve(null);
+      const followUp = new ToolFollowUp();
+      // Ask for the answer once the results are in (tool-follow-up.ts).
+      const speakResults = (due: boolean) => {
+        if (due) send({ type: "response.create" });
+      };
+      const answerFunctionCall = async (item: NonNullable<OpenaiEvent["item"]>) => {
+        setCaption("searching the web…");
+        const output = await runWebSearch(item.arguments, langRef.current);
+        if (ended()) return;
+        send({
+          type: "conversation.item.create",
+          item: { type: "function_call_output", call_id: item.call_id, output },
+        });
+        speakResults(followUp.callFinished(item.id ?? ""));
+      };
       let tools: RealtimeToolConfig[] = [];
 
       // 1) Mic capture (also feeds the input analyser for the orb).
@@ -456,7 +485,8 @@ export function useOpenaiSession(
             output_modalities: ["audio"],
             // Tools get a prompt section too — the model won't reach for the
             // web unless it knows it can (and how to narrate doing so aloud).
-            instructions: tools.length
+            // The function tool's description already says both.
+            instructions: tools.some((t) => t.type === "mcp")
               ? agent.instructions + FIRECRAWL_TOOL_GUIDANCE
               : agent.instructions,
             ...(tools.length ? { tools: [...agent.tools, ...tools], tool_choice: "auto" } : {}),
@@ -510,6 +540,7 @@ export function useOpenaiSession(
             greet();
             break;
           case "response.created":
+            followUp.responseStarted();
             beginAgentResponse(msg.response?.id ?? msg.response_id);
             if (stateRef.current !== "interrupted") setCallState("speaking");
             break;
@@ -522,6 +553,7 @@ export function useOpenaiSession(
           case "response.done":
             finalizeAgent(msg.response?.id ?? msg.response_id);
             if (stateRef.current === "speaking") setCallState("listening");
+            speakResults(followUp.responseEnded(msg.response?.status === "cancelled"));
             break;
           case "input_audio_buffer.speech_started":
             // With barge-in on (`interrupt_response: true`) the server truncates
@@ -561,7 +593,20 @@ export function useOpenaiSession(
           case "conversation.item.input_audio_transcription.completed":
             finalizeUser(msg.transcript ?? "");
             break;
-          // ── Remote MCP tools (executed by the Realtime API, not by us) ──
+          // ── Tool calls: our function tool (run here, through our server) and
+          // remote MCP tools (executed by the Realtime API, not by us) ──
+          case "response.output_item.added":
+            if (msg.item?.id && (msg.item.type === "function_call" || msg.item.type === "mcp_call"))
+              followUp.callStarted(msg.item.id);
+            break;
+          case "response.output_item.done":
+            if (msg.item?.type === "function_call") {
+              followUp.callStarted(msg.item.id ?? "");
+              void answerFunctionCall(msg.item);
+            } else if (msg.item?.type === "mcp_call") {
+              speakResults(followUp.callFinished(msg.item.id ?? ""));
+            }
+            break;
           case "mcp_list_tools.failed":
             // Tools didn't import; the call continues voice-only.
             console.warn("[openai] firecrawl MCP tool listing failed");
@@ -570,9 +615,11 @@ export function useOpenaiSession(
             // The model is between speech segments while the tool runs, so the
             // caption is free — surface the activity instead of dead air.
             setCaption("searching the web…");
+            if (msg.item_id) followUp.callStarted(msg.item_id);
             break;
           case "response.mcp_call.failed":
             setCaption("— web tool call failed —");
+            speakResults(followUp.callFinished(msg.item_id ?? ""));
             break;
           case "conversation.item.done":
             // Defensive: our firecrawl config is require_approval "never", but
@@ -622,10 +669,10 @@ export function useOpenaiSession(
       }
       if (ended()) return;
 
-      // Resolve Firecrawl access before the SDP exchange — the data channel
+      // Resolve search access before the SDP exchange — the data channel
       // (whose open event triggers configure()) can't beat setRemoteDescription.
-      const firecrawlAuth = await firecrawlAuthPromise;
-      if (firecrawlAuth) tools = [firecrawlMcpTool(firecrawlAuth)];
+      const searchTool = await searchToolPromise;
+      if (searchTool) tools = [searchTool];
       if (ended()) return;
 
       try {

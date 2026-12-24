@@ -3,7 +3,7 @@
 // Real xAI Grok voice engine over a DIRECT browser→xAI WebSocket.
 //
 // Architecture (no relay server): mint an ephemeral client-secret at
-// /api/xai/token, then open `wss://api.x.ai/v1/realtime` carrying the token in
+// /api/xai/token, then open `wss://api.grok.com/v1/realtime` carrying the token in
 // the subprotocol (browsers can't set WS headers). We own the whole audio
 // pipeline: mic → PCM16 → `input_audio_buffer.append`; inbound
 // `response.output_audio.delta` → PCM16 → AudioBuffer playback. Barge-in is
@@ -21,6 +21,7 @@ import type { CallState, SessionTurn } from "./types";
 import { createMicCapture, micFailureCaption, type MicCapture } from "./mic-capture";
 import { readAnalyserBands, type ReadBands } from "./spectrum";
 import { resolveXaiAgent } from "./xai-agent";
+import { isSilentReply, SILENT_REPLY_WAIT_MS, speakVerbatim } from "./xai-silent-reply";
 import {
   base64Pcm16ToFloat32,
   calculateRms,
@@ -30,7 +31,7 @@ import {
   openXaiAudioContext,
 } from "./xai-audio";
 
-const REALTIME_BASE = "wss://api.x.ai/v1/realtime";
+const REALTIME_BASE = "wss://api.grok.com/v1/realtime";
 const CHUNK_MS = 100;
 const VOL_GAIN = 3.5;
 
@@ -53,7 +54,7 @@ type XaiEvent = {
   transcript?: string;
   item_id?: string;
   response_id?: string;
-  response?: { id?: string };
+  response?: { id?: string; status?: string; output?: unknown[] };
   error?: { type?: string; code?: string; message?: string };
   item?: { role?: string; content?: Array<{ type?: string; transcript?: string; text?: string }> };
 };
@@ -103,6 +104,9 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
   // cut off last: whatever of that one is still in flight must not play.
   const replyRef = useRef<{ id?: string; generating: boolean }>({ generating: false });
   const cutReplyRef = useRef<string | undefined>(undefined);
+  // The caller said something that no reply has answered yet.
+  const unansweredRef = useRef(false);
+  const silentReplyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const interruptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stateRef = useRef<CallState>("idle");
   stateRef.current = callState;
@@ -113,7 +117,13 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
   const langRef = useRef(lang);
   langRef.current = lang;
 
+  const clearSilentReplyTimer = useCallback(() => {
+    if (silentReplyTimerRef.current) clearTimeout(silentReplyTimerRef.current);
+    silentReplyTimerRef.current = null;
+  }, []);
+
   const teardown = useCallback(() => {
+    clearSilentReplyTimer();
     if (interruptTimerRef.current) {
       clearTimeout(interruptTimerRef.current);
       interruptTimerRef.current = null;
@@ -148,7 +158,7 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
     agentTurnIdRef.current = null;
     agentBufRef.current = "";
     inputRmsRef.current = 0;
-  }, []);
+  }, [clearSilentReplyTimer]);
 
   const send = useCallback((obj: unknown) => {
     const ws = wsRef.current;
@@ -182,6 +192,7 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
     streamingRef.current = false;
     replyRef.current = { generating: false };
     cutReplyRef.current = undefined;
+    unansweredRef.current = false;
     setTurns([]);
     setCallState("connecting");
     setCaption("establishing session…");
@@ -374,6 +385,7 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
             break;
           case "response.output_audio.delta":
             if (msg.delta && !wasCut) {
+              clearSilentReplyTimer(); // the caller is being answered after all
               playbackRef.current?.enqueue(base64Pcm16ToFloat32(msg.delta), msg.item_id);
               if (stateRef.current !== "interrupted") setCallState("speaking");
             }
@@ -384,6 +396,16 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
           case "response.done":
             replyRef.current.generating = false;
             finalizeAgent();
+            // Only after real speech, so noise xAI has nothing to say to stays
+            // unanswered, and only once, in case this line comes back empty too.
+            if (unansweredRef.current && isSilentReply(msg.response)) {
+              clearSilentReplyTimer();
+              silentReplyTimerRef.current = setTimeout(
+                () => send(speakVerbatim(agent.silentReplyLine)),
+                SILENT_REPLY_WAIT_MS,
+              );
+            }
+            if (msg.response?.status === "completed") unansweredRef.current = false;
             // Generation is done; the voice is still playing what it queued.
             playbackRef.current?.whenDrained(() =>
               setCallState((s) => (s === "speaking" ? "listening" : s)),
@@ -392,6 +414,7 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
           case "input_audio_buffer.speech_started":
             // Server VAD detected the user — barge-in: stop the agent audio. xAI
             // cancels a reply it is still generating by itself.
+            clearSilentReplyTimer(); // what they say next gets its own reply
             cutReply();
             finalizeAgent();
             setCallState("interrupted");
@@ -411,7 +434,11 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
             const item = msg.item;
             if (item?.role === "user") {
               const spoken = item.content?.find((c) => c.transcript);
-              if (spoken?.transcript) pushUser(spoken.transcript.trim());
+              const said = spoken?.transcript?.trim();
+              if (said) {
+                unansweredRef.current = true;
+                pushUser(said);
+              }
             }
             break;
           }
@@ -440,7 +467,7 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
         setCaption("— call ended —");
       };
     })();
-  }, [cutReply, send, teardown]);
+  }, [clearSilentReplyTimer, cutReply, send, teardown]);
 
   const stop = useCallback(() => {
     endedRef.current = true;

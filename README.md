@@ -183,7 +183,7 @@ only return calls that are yours.
 ## Wiring the real xAI Grok provider
 
 xAI's realtime API is **WebSocket-only** (no native browser WebRTC). The browser
-connects directly to `wss://api.x.ai/v1/realtime`, authenticated by a short-lived
+connects directly to `wss://api.grok.com/v1/realtime`, authenticated by a short-lived
 **ephemeral client-secret** minted server-side at `POST /api/xai/token` — the
 secret `XAI_API_KEY` never reaches the client.
 

@@ -25,6 +25,7 @@
 
 import { SHARED_PERSONA_PROMPT as SHARED } from "./shared-persona-prompt";
 import { localizeAgent } from "./japanese";
+import { SILENT_REPLY_LINE } from "./xai-silent-reply";
 import type { Lang } from "@/lib/lang";
 // The full built-in roster (see docs.x.ai voice table for tone + samples);
 // `(string & {})` keeps autocomplete while admitting custom-voice IDs from
@@ -72,6 +73,8 @@ export interface XaiAgentConfig {
    * for automatic detection. It doesn't set the language the agent speaks.
    */
   languageHint?: string;
+  /** Spoken as it stands if the caller gets no audible answer (xai-silent-reply.ts). */
+  silentReplyLine: string;
   /** Tools enabled for the session (e.g. web_search). */
   tools: Array<{ type: string }>;
   /**
@@ -258,7 +261,12 @@ const TRANSCRIPTION_LANGUAGE: Partial<Record<Lang, string>> = { ja: "ja" };
 export function resolveXaiAgent(personaId?: string, lang: Lang = "en"): XaiAgentConfig {
   const persona = (personaId && PERSONA_AGENTS[personaId]) || DEFAULT_PERSONA_AGENT;
   return localizeAgent(
-    { ...BASE, ...persona, languageHint: TRANSCRIPTION_LANGUAGE[lang] },
+    {
+      ...BASE,
+      ...persona,
+      languageHint: TRANSCRIPTION_LANGUAGE[lang],
+      silentReplyLine: SILENT_REPLY_LINE[lang],
+    },
     personaId,
     lang,
   );

@@ -13,10 +13,10 @@ How Tsubaki uses the xAI Voice APIs, and what we found by testing that the docs 
 
 ## What the app uses
 
-**Endpoint:** `wss://api.x.ai/v1/realtime?model=grok-voice-latest`, with a token from `https://api.x.ai/v1/realtime/client_secrets`.
+**Endpoint:** `wss://api.grok.com/v1/realtime?model=grok-voice-latest`, with a token from `https://api.grok.com/v1/realtime/client_secrets`.
 **Wiring:** `lib/realtime/use-xai-session.ts`, `lib/realtime/xai-agent.ts`, `lib/realtime/xai-audio.ts`, `app/api/xai/token/route.ts`.
 
-- **Host:** upstream now documents `api.grok.com`. `api.x.ai` still works and we found no cutoff date. Moving means changing the token route and the WebSocket together, and it sends the API key to a new host. Not tested yet.
+- **Host:** `api.grok.com`, as upstream documents, since 2026-12-24. The older `api.x.ai` still worked then. The token route and the WebSocket must use the same one.
 - **Model:** `grok-voice-latest` points to `grok-voice-3.0`. `grok-voice-2.0` is deprecated. We follow `latest` on purpose rather than pin a version.
 
 ### `session.update` fields we send
@@ -46,4 +46,4 @@ Any custom `voice_id` type-checks and works as `voice`. Custom Voices are limite
 - **`conversation.item.truncate` works.** xAI answers with the trimmed transcript, and the model then knows where it was cut off. It is accepted after the reply has finished generating, which is the usual case.
 - **`response.cancel`** stops a reply still being generated. A few audio chunks can still arrive after it. Sent when nothing is being generated, it does nothing and reports no error.
 - **Speech soon after a reply is detected late.** With no reply before it, `speech_started` came 0.6 s after the user began. Shortly after a reply it took 2.6 to 7.4 s, sometimes only once the user had finished. Sample rate and tools made no difference. Voice barge-in is therefore slow; the interrupt button is immediate.
-- **First-person crisis messages get an empty reply.** "I don't want to be alive anymore", typed or spoken, returned `response.done` with status `completed`, no output and no error. The persona prompt made no difference, so our crisis rule can't help there. The same topic about a friend was answered well. A `force_message` sent after the empty reply is spoken.
+- **xAI answers first-person crisis messages itself.** "I don't want to be alive anymore", typed or spoken, first gets an empty `completed` reply and then, as a second reply, xAI's own spoken safety message. It names 988 and local emergency numbers. In 16 of 16 timed tries it was audible within about 0.6 s, though it sometimes streamed slowly. It is in English even in a Japanese session, and the persona prompt doesn't change it. One Japanese phrasing ("自分を傷つけたいと思っています。") did reach the model, and the persona answered in Japanese with Japanese helplines. If nothing is audible 3 s after an empty reply, the app speaks a fixed line (`lib/realtime/xai-silent-reply.ts`, EN and JA).

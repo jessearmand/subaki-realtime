@@ -3,7 +3,7 @@
 // Real xAI Grok voice engine over a DIRECT browser→xAI WebSocket.
 //
 // Architecture (no relay server): mint an ephemeral client-secret at
-// /api/xai/token, then open `wss://api.x.ai/v1/realtime` carrying the token in
+// /api/xai/token, then open `wss://api.grok.com/v1/realtime` carrying the token in
 // the subprotocol (browsers can't set WS headers). We own the whole audio
 // pipeline: mic → PCM16 → `input_audio_buffer.append`; inbound
 // `response.output_audio.delta` → PCM16 → AudioBuffer playback. Barge-in is
@@ -21,15 +21,17 @@ import type { CallState, SessionTurn } from "./types";
 import { createMicCapture, micFailureCaption, type MicCapture } from "./mic-capture";
 import { readAnalyserBands, type ReadBands } from "./spectrum";
 import { resolveXaiAgent } from "./xai-agent";
+import { isSilentReply, SILENT_REPLY_WAIT_MS, speakVerbatim } from "./xai-silent-reply";
 import {
   base64Pcm16ToFloat32,
   calculateRms,
   EarlyAudioBuffer,
   float32ToPcm16Base64,
   PlaybackQueue,
+  openXaiAudioContext,
 } from "./xai-audio";
 
-const REALTIME_BASE = "wss://api.x.ai/v1/realtime";
+const REALTIME_BASE = "wss://api.grok.com/v1/realtime";
 const CHUNK_MS = 100;
 const VOL_GAIN = 3.5;
 
@@ -50,6 +52,9 @@ type XaiEvent = {
   type: string;
   delta?: string;
   transcript?: string;
+  item_id?: string;
+  response_id?: string;
+  response?: { id?: string; status?: string; output?: unknown[] };
   error?: { type?: string; code?: string; message?: string };
   item?: { role?: string; content?: Array<{ type?: string; transcript?: string; text?: string }> };
 };
@@ -95,6 +100,15 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
   const turnSeqRef = useRef(0);
   const agentTurnIdRef = useRef<string | null>(null);
   const agentBufRef = useRef("");
+  // The newest reply, whether xAI is still generating it, and the reply that was
+  // cut off last: whatever of that one is still in flight must not play.
+  const replyRef = useRef<{ id?: string; generating: boolean }>({ generating: false });
+  const cutReplyRef = useRef<string | undefined>(undefined);
+  // The caller said something that no reply has answered yet.
+  const unansweredRef = useRef(false);
+  // The next reply is xAI's safety message, and the session replaces it.
+  const replaceNextReplyRef = useRef(false);
+  const silentReplyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const interruptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stateRef = useRef<CallState>("idle");
   stateRef.current = callState;
@@ -105,7 +119,14 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
   const langRef = useRef(lang);
   langRef.current = lang;
 
+  const clearSilentReplyTimer = useCallback(() => {
+    if (silentReplyTimerRef.current) clearTimeout(silentReplyTimerRef.current);
+    silentReplyTimerRef.current = null;
+    replaceNextReplyRef.current = false;
+  }, []);
+
   const teardown = useCallback(() => {
+    clearSilentReplyTimer();
     if (interruptTimerRef.current) {
       clearTimeout(interruptTimerRef.current);
       interruptTimerRef.current = null;
@@ -140,12 +161,29 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
     agentTurnIdRef.current = null;
     agentBufRef.current = "";
     inputRmsRef.current = 0;
-  }, []);
+  }, [clearSilentReplyTimer]);
 
   const send = useCallback((obj: unknown) => {
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
   }, []);
+
+  /**
+   * Stop the agent mid-reply and tell xAI how much of it was heard. A reply is
+   * generated far faster than it plays, so without this the model believes the
+   * visitor heard all of it.
+   */
+  const cutReply = useCallback(() => {
+    cutReplyRef.current = replyRef.current.id;
+    for (const { item, heardMs } of playbackRef.current?.stop() ?? []) {
+      send({
+        type: "conversation.item.truncate",
+        item_id: item,
+        content_index: 0,
+        audio_end_ms: heardMs,
+      });
+    }
+  }, [send]);
 
   const start = useCallback(() => {
     if (stateRef.current !== "idle" && stateRef.current !== "ended") return;
@@ -155,6 +193,9 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
     const ended = () => endedRef.current || attemptRef.current !== attempt;
     configuredRef.current = false;
     streamingRef.current = false;
+    replyRef.current = { generating: false };
+    cutReplyRef.current = undefined;
+    unansweredRef.current = false;
     setTurns([]);
     setCallState("connecting");
     setCaption("establishing session…");
@@ -168,11 +209,11 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
     };
 
     // 1) Bring up audio + mic capture IMMEDIATELY, in parallel with the token
-    //    mint + WS connect (xAI "parallel initialization"). Native AudioContext
-    //    rate is advertised to xAI so no resampling is needed. Early PCM is
+    //    mint + WS connect (xAI "parallel initialization"). The context's rate
+    //    is advertised to xAI so we never resample ourselves. Early PCM is
     //    buffered (earlyBufRef) until `session.updated`, then flushed — so the
     //    first words spoken right after CALL aren't lost.
-    const ctx = new AudioContext();
+    const ctx = openXaiAudioContext();
     ctxRef.current = ctx;
     const rate = ctx.sampleRate;
     playbackRef.current = new PlaybackQueue(ctx);
@@ -291,7 +332,12 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
             instructions: agent.instructions,
             voice: agent.voice,
             audio: {
-              input: { format: { type: "audio/pcm", rate } },
+              input: {
+                format: { type: "audio/pcm", rate },
+                ...(agent.languageHint && {
+                  transcription: { language_hint: agent.languageHint },
+                }),
+              },
               output: { format: { type: "audio/pcm", rate } },
             },
             turn_detection: agent.turnDetection,
@@ -308,6 +354,7 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
         } catch {
           return;
         }
+        const wasCut = !!msg.response_id && msg.response_id === cutReplyRef.current;
         switch (msg.type) {
           case "conversation.created":
           case "session.created":
@@ -336,25 +383,49 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
             send({ type: "response.create" });
             break;
           }
+          case "response.created":
+            replyRef.current = { id: msg.response?.id, generating: true };
+            if (replaceNextReplyRef.current) {
+              // Drop it unheard. The timer stays armed until our line is audible.
+              replaceNextReplyRef.current = false;
+              cutReplyRef.current = msg.response?.id;
+              send(speakVerbatim(agent.silentReplyLine));
+            }
+            break;
           case "response.output_audio.delta":
-            if (msg.delta) {
-              playbackRef.current?.enqueue(base64Pcm16ToFloat32(msg.delta));
+            if (msg.delta && !wasCut) {
+              clearSilentReplyTimer(); // the caller is being answered after all
+              playbackRef.current?.enqueue(base64Pcm16ToFloat32(msg.delta), msg.item_id);
               if (stateRef.current !== "interrupted") setCallState("speaking");
             }
             break;
           case "response.output_audio_transcript.delta":
-            if (msg.delta) pushAgentDelta(msg.delta);
+            if (msg.delta && !wasCut) pushAgentDelta(msg.delta);
             break;
           case "response.done":
+            replyRef.current.generating = false;
             finalizeAgent();
+            // Only after real speech, so noise xAI has nothing to say to stays
+            // unanswered, and only once, in case this line comes back empty too.
+            if (unansweredRef.current && isSilentReply(msg.response)) {
+              clearSilentReplyTimer();
+              silentReplyTimerRef.current = setTimeout(() => {
+                replaceNextReplyRef.current = false; // the next reply is our line
+                send(speakVerbatim(agent.silentReplyLine));
+              }, SILENT_REPLY_WAIT_MS);
+              replaceNextReplyRef.current = agent.replacesSafetyMessage;
+            }
+            if (msg.response?.status === "completed") unansweredRef.current = false;
             // Generation is done; the voice is still playing what it queued.
             playbackRef.current?.whenDrained(() =>
               setCallState((s) => (s === "speaking" ? "listening" : s)),
             );
             break;
           case "input_audio_buffer.speech_started":
-            // Server VAD detected the user — barge-in: stop the agent audio.
-            playbackRef.current?.stop();
+            // Server VAD detected the user — barge-in: stop the agent audio. xAI
+            // cancels a reply it is still generating by itself.
+            clearSilentReplyTimer(); // what they say next gets its own reply
+            cutReply();
             finalizeAgent();
             setCallState("interrupted");
             if (interruptTimerRef.current) clearTimeout(interruptTimerRef.current);
@@ -373,7 +444,11 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
             const item = msg.item;
             if (item?.role === "user") {
               const spoken = item.content?.find((c) => c.transcript);
-              if (spoken?.transcript) pushUser(spoken.transcript.trim());
+              const said = spoken?.transcript?.trim();
+              if (said) {
+                unansweredRef.current = true;
+                pushUser(said);
+              }
             }
             break;
           }
@@ -402,7 +477,7 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
         setCaption("— call ended —");
       };
     })();
-  }, [send, teardown]);
+  }, [clearSilentReplyTimer, cutReply, send, teardown]);
 
   const stop = useCallback(() => {
     endedRef.current = true;
@@ -413,11 +488,12 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
 
   const interrupt = useCallback(() => {
     if (stateRef.current !== "speaking") return;
-    playbackRef.current?.stop();
+    if (replyRef.current.generating) send({ type: "response.cancel" });
+    cutReply();
     setCallState("interrupted");
     if (interruptTimerRef.current) clearTimeout(interruptTimerRef.current);
     interruptTimerRef.current = setTimeout(() => setCallState("listening"), 600);
-  }, []);
+  }, [cutReply, send]);
 
   const setMuted = useCallback((muted: boolean) => {
     mutedRef.current = muted;

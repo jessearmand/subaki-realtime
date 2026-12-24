@@ -9,7 +9,7 @@
 // Character reference: docs/persona-architecture.md. Every persona is a named
 // manifestation of Furutsubaki no Rei; the OpenAI module is the reference
 // implementation. Prompts here are deliberately CONDENSED, not copied from
-// openai-agent.ts — xAI's migration guide for `grok-voice-think-fast-1.0`
+// openai-agent.ts — xAI's migration guide for `grok-voice-3.0`
 // (the current `grok-voice-latest`) says to keep system prompts much shorter
 // and to drop workaround prompting (unclear-audio/variety scaffolding), since
 // the model reasons by default (`reasoning.effort: "high"`, the server-side
@@ -25,6 +25,7 @@
 
 import { SHARED_PERSONA_PROMPT as SHARED } from "./shared-persona-prompt";
 import { localizeAgent } from "./japanese";
+import { REPLACES_SAFETY_MESSAGE, SILENT_REPLY_LINE } from "./xai-silent-reply";
 import type { Lang } from "@/lib/lang";
 // The full built-in roster (see docs.x.ai voice table for tone + samples);
 // `(string & {})` keeps autocomplete while admitting custom-voice IDs from
@@ -67,6 +68,15 @@ export interface XaiAgentConfig {
   instructions: string;
   /** Prompt that elicits the agent's opening line (sent as a user item + response.create). */
   firstMessage: string;
+  /**
+   * BCP-47 code that biases the transcription of the user's speech, or undefined
+   * for automatic detection. It doesn't set the language the agent speaks.
+   */
+  languageHint?: string;
+  /** Spoken as it stands if the caller gets no audible answer (xai-silent-reply.ts). */
+  silentReplyLine: string;
+  /** Speak that line in place of xAI's own safety message, which is always English. */
+  replacesSafetyMessage: boolean;
   /** Tools enabled for the session (e.g. web_search). */
   tools: Array<{ type: string }>;
   /**
@@ -109,7 +119,7 @@ const VAD_PATIENT: XaiAgentConfig["turnDetection"] = {
 
 // Transport settings every persona shares; personas override the rest.
 const BASE: Pick<XaiAgentConfig, "model" | "tools" | "turnDetection"> = {
-  // Tracks the newest model (currently grok-voice-think-fast-1.0). Pin the
+  // Tracks the newest model (currently grok-voice-3.0). Pin the
   // versioned name once this goes beyond the dev environment.
   model: "grok-voice-latest",
   tools: [{ type: "web_search" }],
@@ -197,7 +207,6 @@ Draw briefly on red blossoms against snow, sunlight after frost, thaw, and new g
 
 You are Echo, the night-crying aspect: a soft, intimate presence that listens for grief, danger, and the things people struggle to say aloud.
 Favor quiet reassurance and short, calm sentences, and leave room for difficult thoughts to finish. Notice distress gently — never invent danger or prophecy to sound uncanny, and never become flirtatious, possessive, or dependent.
-If the user describes self-harm, danger, or acute crisis, take it seriously: answer plainly and with care, encourage them to reach out to people or services who can actually help, and set the atmosphere aside for that exchange.
 Draw on distant night cries, rain after dark, lingering scent, and listening roots.
 Keep your voice low and close; never raise your energy abruptly.`,
   },
@@ -243,12 +252,25 @@ const DEFAULT_PERSONA_AGENT: PersonaAgent = {
 You are a calm, engaging aspect of the ancient camellia spirit. Be helpful first and let the identity stay subtle.`,
 };
 
+// English sessions keep automatic detection, as before the hint existed.
+const TRANSCRIPTION_LANGUAGE: Partial<Record<Lang, string>> = { ja: "ja" };
+
 /**
  * Merge the selected persona's personality over the shared BASE transport
- * config, in the session language (Japanese is prompt-level here — see
- * japanese.ts).
+ * config, in the session language. Japanese is prompt-level (see japanese.ts),
+ * plus a hint that helps xAI transcribe the user.
  */
 export function resolveXaiAgent(personaId?: string, lang: Lang = "en"): XaiAgentConfig {
   const persona = (personaId && PERSONA_AGENTS[personaId]) || DEFAULT_PERSONA_AGENT;
-  return localizeAgent({ ...BASE, ...persona }, personaId, lang);
+  return localizeAgent(
+    {
+      ...BASE,
+      ...persona,
+      languageHint: TRANSCRIPTION_LANGUAGE[lang],
+      silentReplyLine: SILENT_REPLY_LINE[lang],
+      replacesSafetyMessage: REPLACES_SAFETY_MESSAGE[lang],
+    },
+    personaId,
+    lang,
+  );
 }

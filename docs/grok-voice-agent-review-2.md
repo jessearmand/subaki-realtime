@@ -1,5 +1,7 @@
 # Grok voice agent — follow-up review (concise)
 
+> **Superseded (2026-12-24).** Kept as history. Model names, docs addresses, limits and the notes on language below are out of date; the current facts are in [xai-voice-agent-api.md](./xai-voice-agent-api.md). The status table is up to date.
+
 **Date**: 2026-06 · **Docs refresh**: 2026-08-10 · **Status**: Superseded for actionable code items — see implementation table below. No further code changes planned from the original review.
 
 ## Implementation status
@@ -9,11 +11,11 @@
 | Richer VAD per persona (`threshold`, `silence_duration_ms`, `prefix_padding_ms`) | **Done** — `ae857c7`, presets in `lib/realtime/xai-agent.ts` |
 | Parallel call-start (mic before WS ready) | **Done** — `ae857c7`, `EarlyAudioBuffer` + early capture in `lib/realtime/use-xai-session.ts` |
 | Custom voice ID typing | **Done** — `XaiVoice` = expanded built-ins + `(string & {})`; runtime already passed `agent.voice` through. Create/list UI still roadmap |
-| Pin `grok-voice-think-fast-1.0` vs `latest` | **Deferred** — `grok-voice-latest` kept for dev |
+| Pin a model version vs `latest` | **Declined** — `grok-voice-latest` is kept on purpose (now `grok-voice-3.0`) |
 | 24 kHz sample-rate A/B | **Deferred** — native rate unchanged |
 | Custom function tools + `PlaybackQueue.isPlaying` gating | **Deferred** — `isPlaying` exists; no function tools yet |
 | Voice-cloning-aware prompt tuning | **Deferred** — until custom voices are productized |
-| Multilingual / Japanese S2S | **Docs (2026-08-10)** — no session `language` param; pin via `instructions` + `firstMessage` in `xai-agent.ts`. Details: [xai-voice-agent-api.md](./xai-voice-agent-api.md#multilingual--japanese-s2s) |
+| Multilingual / Japanese S2S | **Done** — the app's language switch sets it through the prompt, and Japanese sessions send `language_hint` for transcription. Details: [xai-voice-agent-api.md](./xai-voice-agent-api.md#multilingual--japanese-s2s) |
 
 Full exploration and numbered backlog: [grok-voice-agent-review-1.md](./grok-voice-agent-review-1.md).
 

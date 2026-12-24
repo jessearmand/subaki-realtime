@@ -51,6 +51,9 @@ type XaiEvent = {
   type: string;
   delta?: string;
   transcript?: string;
+  item_id?: string;
+  response_id?: string;
+  response?: { id?: string };
   error?: { type?: string; code?: string; message?: string };
   item?: { role?: string; content?: Array<{ type?: string; transcript?: string; text?: string }> };
 };
@@ -96,6 +99,10 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
   const turnSeqRef = useRef(0);
   const agentTurnIdRef = useRef<string | null>(null);
   const agentBufRef = useRef("");
+  // The newest reply, whether xAI is still generating it, and the reply that was
+  // cut off last: whatever of that one is still in flight must not play.
+  const replyRef = useRef<{ id?: string; generating: boolean }>({ generating: false });
+  const cutReplyRef = useRef<string | undefined>(undefined);
   const interruptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stateRef = useRef<CallState>("idle");
   stateRef.current = callState;
@@ -148,6 +155,23 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
   }, []);
 
+  /**
+   * Stop the agent mid-reply and tell xAI how much of it was heard. A reply is
+   * generated far faster than it plays, so without this the model believes the
+   * visitor heard all of it.
+   */
+  const cutReply = useCallback(() => {
+    cutReplyRef.current = replyRef.current.id;
+    for (const { item, heardMs } of playbackRef.current?.stop() ?? []) {
+      send({
+        type: "conversation.item.truncate",
+        item_id: item,
+        content_index: 0,
+        audio_end_ms: heardMs,
+      });
+    }
+  }, [send]);
+
   const start = useCallback(() => {
     if (stateRef.current !== "idle" && stateRef.current !== "ended") return;
     endedRef.current = false;
@@ -156,6 +180,8 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
     const ended = () => endedRef.current || attemptRef.current !== attempt;
     configuredRef.current = false;
     streamingRef.current = false;
+    replyRef.current = { generating: false };
+    cutReplyRef.current = undefined;
     setTurns([]);
     setCallState("connecting");
     setCaption("establishing session…");
@@ -314,6 +340,7 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
         } catch {
           return;
         }
+        const wasCut = !!msg.response_id && msg.response_id === cutReplyRef.current;
         switch (msg.type) {
           case "conversation.created":
           case "session.created":
@@ -342,16 +369,20 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
             send({ type: "response.create" });
             break;
           }
+          case "response.created":
+            replyRef.current = { id: msg.response?.id, generating: true };
+            break;
           case "response.output_audio.delta":
-            if (msg.delta) {
-              playbackRef.current?.enqueue(base64Pcm16ToFloat32(msg.delta));
+            if (msg.delta && !wasCut) {
+              playbackRef.current?.enqueue(base64Pcm16ToFloat32(msg.delta), msg.item_id);
               if (stateRef.current !== "interrupted") setCallState("speaking");
             }
             break;
           case "response.output_audio_transcript.delta":
-            if (msg.delta) pushAgentDelta(msg.delta);
+            if (msg.delta && !wasCut) pushAgentDelta(msg.delta);
             break;
           case "response.done":
+            replyRef.current.generating = false;
             finalizeAgent();
             // Generation is done; the voice is still playing what it queued.
             playbackRef.current?.whenDrained(() =>
@@ -359,8 +390,9 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
             );
             break;
           case "input_audio_buffer.speech_started":
-            // Server VAD detected the user — barge-in: stop the agent audio.
-            playbackRef.current?.stop();
+            // Server VAD detected the user — barge-in: stop the agent audio. xAI
+            // cancels a reply it is still generating by itself.
+            cutReply();
             finalizeAgent();
             setCallState("interrupted");
             if (interruptTimerRef.current) clearTimeout(interruptTimerRef.current);
@@ -408,7 +440,7 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
         setCaption("— call ended —");
       };
     })();
-  }, [send, teardown]);
+  }, [cutReply, send, teardown]);
 
   const stop = useCallback(() => {
     endedRef.current = true;
@@ -419,11 +451,12 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
 
   const interrupt = useCallback(() => {
     if (stateRef.current !== "speaking") return;
-    playbackRef.current?.stop();
+    if (replyRef.current.generating) send({ type: "response.cancel" });
+    cutReply();
     setCallState("interrupted");
     if (interruptTimerRef.current) clearTimeout(interruptTimerRef.current);
     interruptTimerRef.current = setTimeout(() => setCallState("listening"), 600);
-  }, []);
+  }, [cutReply, send]);
 
   const setMuted = useCallback((muted: boolean) => {
     mutedRef.current = muted;

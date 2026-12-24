@@ -126,6 +126,12 @@ export function calculateRms(float32: Float32Array): number {
   return Math.sqrt(sum / float32.length);
 }
 
+/** A reply that `PlaybackQueue.stop()` cut short, and how much of it was heard. */
+export interface CutReply {
+  item: string;
+  heardMs: number;
+}
+
 /**
  * Gap-less playback of streamed PCM16 chunks via chained AudioBufferSourceNodes.
  * `stop()` clears the queue + kills the current source for barge-in. `level`
@@ -135,10 +141,14 @@ export class PlaybackQueue {
   /** Passive tap on what is playing, for the waveform. */
   readonly analyser: AnalyserNode;
   private ctx: AudioContext;
-  private queue: Float32Array[] = [];
+  private queue: { samples: Float32Array; item?: string }[] = [];
   private playing = false;
   private current: AudioBufferSourceNode | null = null;
   private _level = 0;
+  /** The conversation item being played, and how much of it has finished. */
+  private item: string | undefined;
+  private heardSec = 0;
+  private startedAt = 0;
   private onDrained: (() => void) | null = null;
   private bufferRate: number;
 
@@ -154,9 +164,10 @@ export class PlaybackQueue {
     this.analyser = createVoiceAnalyser(ctx);
   }
 
-  enqueue(chunk: Float32Array): void {
+  /** @param item the conversation item the chunk belongs to, for `stop()` to report. */
+  enqueue(samples: Float32Array, item?: string): void {
     this.onDrained = null; // more speech: the reply that was finishing goes on
-    this.queue.push(chunk);
+    this.queue.push({ samples, item });
     if (!this.playing) {
       this.playing = true;
       this.playNext();
@@ -174,16 +185,25 @@ export class PlaybackQueue {
       drained?.();
       return;
     }
-    const buffer = this.ctx.createBuffer(1, chunk.length, this.bufferRate);
-    buffer.getChannelData(0).set(chunk);
+    const { samples, item } = chunk;
+    if (item !== this.item) {
+      this.item = item;
+      this.heardSec = 0;
+    }
+    const buffer = this.ctx.createBuffer(1, samples.length, this.bufferRate);
+    buffer.getChannelData(0).set(samples);
     const source = this.ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(this.ctx.destination);
     source.connect(this.analyser);
     this.current = source;
-    this._level = calculateRms(chunk);
+    this._level = calculateRms(samples);
+    this.startedAt = this.ctx.currentTime;
     source.onended = () => {
-      if (this.current === source) this.current = null;
+      // `stop()` also ends the source, after a following reply may have started.
+      if (this.current !== source) return;
+      this.current = null;
+      this.heardSec += samples.length / this.bufferRate;
       this.playNext();
     };
     source.start();
@@ -199,8 +219,17 @@ export class PlaybackQueue {
     else cb();
   }
 
-  /** Barge-in: stop now and drop anything queued. */
-  stop(): void {
+  /**
+   * Barge-in: stop now and drop anything queued. Returns the replies this cut
+   * short, in playing order; one still waiting in the queue was heard for 0 ms.
+   */
+  stop(): CutReply[] {
+    const cut = new Map<string, number>();
+    if (this.current && this.item) {
+      const heardSec = this.heardSec + (this.ctx.currentTime - this.startedAt);
+      cut.set(this.item, Math.max(0, Math.floor(heardSec * 1000)));
+    }
+    for (const { item } of this.queue) if (item && !cut.has(item)) cut.set(item, 0);
     if (this.current) {
       try {
         this.current.stop();
@@ -214,6 +243,9 @@ export class PlaybackQueue {
     this.queue = [];
     this.playing = false;
     this._level = 0;
+    this.item = undefined;
+    this.heardSec = 0;
+    return [...cut].map(([item, heardMs]) => ({ item, heardMs }));
   }
 
   get level(): number {

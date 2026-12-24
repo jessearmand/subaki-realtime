@@ -5,7 +5,8 @@
 // PCM16, and base64-encode for `input_audio_buffer.append`; inbound
 // `response.output_audio.delta` chunks are the reverse. Sample rate is the
 // browser's native AudioContext rate end-to-end — we advertise it to xAI in
-// `session.update`, so no resampling is needed (mirrors the xai-cookbook).
+// `session.update`, so no resampling is needed (mirrors the xai-cookbook). A
+// device rate xAI refuses is the exception: see `openXaiAudioContext`.
 
 /** Float32 [-1,1] → PCM16 little-endian bytes. */
 export function float32ToPcm16Bytes(float32: Float32Array): Uint8Array {
@@ -58,6 +59,21 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
     binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
   }
   return btoa(binary);
+}
+
+/** The PCM rates xAI accepts. It rejects the whole audio config for any other. */
+const XAI_PCM_RATES: readonly number[] = [8000, 16000, 22050, 24000, 32000, 44100, 48000];
+const XAI_MAX_RATE = 48000;
+
+/**
+ * An AudioContext at a rate xAI accepts: the device's own where possible, else
+ * 48 kHz, with the browser resampling (96 kHz and 192 kHz audio interfaces).
+ */
+export function openXaiAudioContext(): AudioContext {
+  const native = new AudioContext();
+  if (XAI_PCM_RATES.includes(native.sampleRate)) return native;
+  void native.close();
+  return new AudioContext({ sampleRate: XAI_MAX_RATE });
 }
 
 /**

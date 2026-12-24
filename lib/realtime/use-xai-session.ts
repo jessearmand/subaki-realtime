@@ -26,6 +26,7 @@ import {
   EarlyAudioBuffer,
   float32ToPcm16Base64,
   PlaybackQueue,
+  openXaiAudioContext,
 } from "./xai-audio";
 
 const REALTIME_BASE = "wss://api.x.ai/v1/realtime";
@@ -166,11 +167,11 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
     };
 
     // 1) Bring up audio + mic capture IMMEDIATELY, in parallel with the token
-    //    mint + WS connect (xAI "parallel initialization"). Native AudioContext
-    //    rate is advertised to xAI so no resampling is needed. Early PCM is
+    //    mint + WS connect (xAI "parallel initialization"). The context's rate
+    //    is advertised to xAI so we never resample ourselves. Early PCM is
     //    buffered (earlyBufRef) until `session.updated`, then flushed — so the
     //    first words spoken right after CALL aren't lost.
-    const ctx = new AudioContext();
+    const ctx = openXaiAudioContext();
     ctxRef.current = ctx;
     const rate = ctx.sampleRate;
     playbackRef.current = new PlaybackQueue(ctx);
@@ -289,7 +290,12 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
             instructions: agent.instructions,
             voice: agent.voice,
             audio: {
-              input: { format: { type: "audio/pcm", rate } },
+              input: {
+                format: { type: "audio/pcm", rate },
+                ...(agent.languageHint && {
+                  transcription: { language_hint: agent.languageHint },
+                }),
+              },
               output: { format: { type: "audio/pcm", rate } },
             },
             turn_detection: agent.turnDetection,

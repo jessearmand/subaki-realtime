@@ -29,6 +29,7 @@ import type { Persona } from "@/lib/data";
 import type { Lang } from "@/lib/lang";
 import type { CallState, SessionTurn } from "./types";
 import { createMicCapture, micFailureCaption, type MicCapture } from "./mic-capture";
+import { readAnalyserBands, type ReadBands } from "./spectrum";
 import { resolveGeminiAgent } from "./gemini-agent";
 import { languageSwitchNote } from "./japanese";
 import {
@@ -61,6 +62,7 @@ export interface GeminiSession {
   setMuted: (muted: boolean) => void;
   getInputVolume: () => number;
   getOutputVolume: () => number;
+  readOutputBands: ReadBands;
 }
 
 type GeminiServerMessage = {
@@ -419,7 +421,10 @@ export function useGeminiSession(
         if (content.turnComplete) {
           finalizeAgent();
           finalizeUser();
-          if (state === "speaking") setState("listening");
+          // The turn is complete once generated; its audio may still be playing.
+          playbackRef.current?.whenDrained(() =>
+            setCallState((s) => (s === "speaking" ? "listening" : s)),
+          );
         }
       };
 
@@ -505,6 +510,10 @@ export function useGeminiSession(
     () => Math.min(1, (playbackRef.current?.level ?? 0) * VOL_GAIN),
     [],
   );
+  const readOutputBands = useCallback<ReadBands>(
+    (out) => readAnalyserBands(playbackRef.current?.analyser ?? null, out),
+    [],
+  );
 
   // Hang up + reset if the provider is switched away from Gemini mid-session.
   useEffect(() => {
@@ -533,6 +542,7 @@ export function useGeminiSession(
       setMuted,
       getInputVolume,
       getOutputVolume,
+      readOutputBands,
     }),
     [
       callState,
@@ -545,6 +555,7 @@ export function useGeminiSession(
       setMuted,
       getInputVolume,
       getOutputVolume,
+      readOutputBands,
     ],
   );
 }

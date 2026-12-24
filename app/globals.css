@@ -684,8 +684,8 @@
 .tb-orb-fit > .tb-orb {
   --tb-orb-size: 100%;
 }
-/* Soundbars slot under the orb. It is always in the column at the bars' own
-   height, so showing or hiding the bars never moves the orb. */
+/* Slot under the orb for the listening soundbars and the speaking waveform. It is
+   always in the column at their height, so swapping them never moves the orb. */
 .tb-orb-bars {
   flex: 0 0 auto;
   height: 28px;
@@ -2015,6 +2015,19 @@
 }
 .tb-elbars-viz > div[data-highlighted="true"] {
   background: var(--accent) !important;
+}
+
+/* The agent's voice while it speaks. Same box as the soundbars it replaces. */
+.tb-wave {
+  display: block;
+  width: 212px;
+  height: 28px;
+}
+.tb-wave path {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
 }
 
 /* ── Tweaks panel (in-app preferences) ────────────────────────────────── */

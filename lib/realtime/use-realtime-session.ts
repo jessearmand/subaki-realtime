@@ -5,6 +5,7 @@ import { useConversation } from "@elevenlabs/react";
 import { TRANSCRIPT_SCRIPT, type Persona, type Provider } from "@/lib/data";
 import type { Lang } from "@/lib/lang";
 import type { CallState, SessionApi, SessionTurn } from "./types";
+import { readVoiceRangeBands, type ReadBands } from "./spectrum";
 import { useElevenLabsMemory } from "@/lib/memory/use-elevenlabs-memory";
 import { formatResumeUpdate } from "@/lib/conversations/resume";
 import type { ConversationDetail } from "@/lib/conversations/types";
@@ -457,6 +458,18 @@ export function useRealtimeSession({
     return 0.04;
   }, [engine, conversation]);
 
+  const readOutputBands = useCallback<ReadBands>(
+    (out) => {
+      if (engine !== "elevenlabs") return false;
+      try {
+        return readVoiceRangeBands(conversation.getOutputByteFrequencyData(), out);
+      } catch {
+        return false;
+      }
+    },
+    [engine, conversation],
+  );
+
   return useMemo<SessionApi>(
     () => ({
       callState: activeCallState,
@@ -475,6 +488,7 @@ export function useRealtimeSession({
       sendTurnEnabled,
       getInputVolume: custom ? custom.getInputVolume : getInputVolume,
       getOutputVolume: custom ? custom.getOutputVolume : getOutputVolume,
+      readOutputBands: custom ? custom.readOutputBands : readOutputBands,
     }),
     [
       activeCallState,
@@ -494,6 +508,7 @@ export function useRealtimeSession({
       sendTurnEnabled,
       getInputVolume,
       getOutputVolume,
+      readOutputBands,
     ],
   );
 }

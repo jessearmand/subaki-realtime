@@ -1,6 +1,7 @@
 // Shared realtime types + small mapping helpers used across providers.
 
 import type { Lang } from "@/lib/lang";
+import type { ReadBands } from "./spectrum";
 import type { AgentState } from "@/components/ui/orb";
 import type { AgentState as BarState } from "@/components/ui/bar-visualizer";
 
@@ -41,6 +42,8 @@ export interface SessionApi {
   sendTurnEnabled: boolean;
   getInputVolume: () => number;
   getOutputVolume: () => number;
+  /** Frequency bands of the agent's voice; false when the engine can't read them. */
+  readOutputBands: ReadBands;
 }
 
 export function isLive(s: CallState): boolean {

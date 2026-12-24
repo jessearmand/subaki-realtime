@@ -19,6 +19,7 @@ import type { Persona } from "@/lib/data";
 import type { Lang } from "@/lib/lang";
 import type { CallState, SessionTurn } from "./types";
 import { createMicCapture, micFailureCaption, type MicCapture } from "./mic-capture";
+import { readAnalyserBands, type ReadBands } from "./spectrum";
 import { resolveXaiAgent } from "./xai-agent";
 import {
   base64Pcm16ToFloat32,
@@ -43,6 +44,7 @@ export interface XaiSession {
   setMuted: (muted: boolean) => void;
   getInputVolume: () => number;
   getOutputVolume: () => number;
+  readOutputBands: ReadBands;
 }
 
 type XaiEvent = {
@@ -351,7 +353,10 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
             break;
           case "response.done":
             finalizeAgent();
-            if (stateRef.current === "speaking") setCallState("listening");
+            // Generation is done; the voice is still playing what it queued.
+            playbackRef.current?.whenDrained(() =>
+              setCallState((s) => (s === "speaking" ? "listening" : s)),
+            );
             break;
           case "input_audio_buffer.speech_started":
             // Server VAD detected the user — barge-in: stop the agent audio.
@@ -430,6 +435,10 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
     () => Math.min(1, (playbackRef.current?.level ?? 0) * VOL_GAIN),
     [],
   );
+  const readOutputBands = useCallback<ReadBands>(
+    (out) => readAnalyserBands(playbackRef.current?.analyser ?? null, out),
+    [],
+  );
 
   // Hang up + reset if the provider is switched away from xAI mid-session.
   useEffect(() => {
@@ -457,7 +466,19 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
       setMuted,
       getInputVolume,
       getOutputVolume,
+      readOutputBands,
     }),
-    [callState, turns, caption, start, stop, interrupt, setMuted, getInputVolume, getOutputVolume],
+    [
+      callState,
+      turns,
+      caption,
+      start,
+      stop,
+      interrupt,
+      setMuted,
+      getInputVolume,
+      getOutputVolume,
+      readOutputBands,
+    ],
   );
 }

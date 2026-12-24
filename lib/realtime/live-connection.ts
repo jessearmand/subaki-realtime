@@ -15,6 +15,7 @@
 import { apiFetch, requestFailureCaption } from "@/lib/auth/api-fetch";
 import type { Lang } from "@/lib/lang";
 import { analyserLevel } from "./audio-level";
+import { readAnalyserBands } from "./spectrum";
 
 const ICE_GATHER_TIMEOUT_MS = 10_000;
 const CLOSE_TIMEOUT_MS = 5000;
@@ -223,6 +224,10 @@ export class LiveConnection {
 
   outputLevel(): number {
     return analyserLevel(this.outAnalyser, this.outBuf);
+  }
+
+  readOutputBands(out: Float32Array): boolean {
+    return readAnalyserBands(this.outAnalyser, out);
   }
 
   /**

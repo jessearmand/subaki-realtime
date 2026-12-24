@@ -145,7 +145,10 @@ export class PlaybackQueue {
   private playing = false;
   private current: AudioBufferSourceNode | null = null;
   private _level = 0;
-  /** The conversation item being played, and how much of it has finished. */
+  /**
+   * The conversation item being played, and how much of it has finished. Kept
+   * when the queue runs dry, since the provider may still be sending the reply.
+   */
   private item: string | undefined;
   private heardSec = 0;
   private startedAt = 0;
@@ -182,6 +185,7 @@ export class PlaybackQueue {
       this._level = 0;
       const drained = this.onDrained;
       this.onDrained = null;
+      if (drained) this.forgetItem();
       drained?.();
       return;
     }
@@ -210,23 +214,36 @@ export class PlaybackQueue {
   }
 
   /**
-   * Run `cb` once everything queued has been heard, or now if nothing is playing.
+   * Call when the provider has sent the whole reply. Runs `cb` once everything
+   * queued has been heard, or now if nothing is playing.
    * The provider finishes sending a reply well before the visitor finishes hearing
    * it. Dropped by `stop()` and by further audio.
    */
   whenDrained(cb: () => void): void {
-    if (this.playing) this.onDrained = cb;
-    else cb();
+    if (this.playing) {
+      this.onDrained = cb;
+      return;
+    }
+    this.forgetItem();
+    cb();
+  }
+
+  /** The reply was heard to its end, so `stop()` has nothing left to cut. */
+  private forgetItem(): void {
+    this.item = undefined;
+    this.heardSec = 0;
   }
 
   /**
    * Barge-in: stop now and drop anything queued. Returns the replies this cut
    * short, in playing order; one still waiting in the queue was heard for 0 ms.
+   * A reply counts as cut in a gap between its chunks too, until `whenDrained`.
    */
   stop(): CutReply[] {
     const cut = new Map<string, number>();
-    if (this.current && this.item) {
-      const heardSec = this.heardSec + (this.ctx.currentTime - this.startedAt);
+    if (this.item) {
+      const playing = this.current ? this.ctx.currentTime - this.startedAt : 0;
+      const heardSec = this.heardSec + playing;
       cut.set(this.item, Math.max(0, Math.floor(heardSec * 1000)));
     }
     for (const { item } of this.queue) if (item && !cut.has(item)) cut.set(item, 0);
@@ -243,8 +260,7 @@ export class PlaybackQueue {
     this.queue = [];
     this.playing = false;
     this._level = 0;
-    this.item = undefined;
-    this.heardSec = 0;
+    this.forgetItem();
     return [...cut].map(([item, heardMs]) => ({ item, heardMs }));
   }
 

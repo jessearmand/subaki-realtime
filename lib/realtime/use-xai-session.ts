@@ -106,6 +106,8 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
   const cutReplyRef = useRef<string | undefined>(undefined);
   // The caller said something that no reply has answered yet.
   const unansweredRef = useRef(false);
+  // The next reply is xAI's safety message, and the session replaces it.
+  const replaceNextReplyRef = useRef(false);
   const silentReplyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const interruptTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stateRef = useRef<CallState>("idle");
@@ -120,6 +122,7 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
   const clearSilentReplyTimer = useCallback(() => {
     if (silentReplyTimerRef.current) clearTimeout(silentReplyTimerRef.current);
     silentReplyTimerRef.current = null;
+    replaceNextReplyRef.current = false;
   }, []);
 
   const teardown = useCallback(() => {
@@ -382,6 +385,12 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
           }
           case "response.created":
             replyRef.current = { id: msg.response?.id, generating: true };
+            if (replaceNextReplyRef.current) {
+              // Drop it unheard. The timer stays armed until our line is audible.
+              replaceNextReplyRef.current = false;
+              cutReplyRef.current = msg.response?.id;
+              send(speakVerbatim(agent.silentReplyLine));
+            }
             break;
           case "response.output_audio.delta":
             if (msg.delta && !wasCut) {
@@ -400,10 +409,11 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
             // unanswered, and only once, in case this line comes back empty too.
             if (unansweredRef.current && isSilentReply(msg.response)) {
               clearSilentReplyTimer();
-              silentReplyTimerRef.current = setTimeout(
-                () => send(speakVerbatim(agent.silentReplyLine)),
-                SILENT_REPLY_WAIT_MS,
-              );
+              silentReplyTimerRef.current = setTimeout(() => {
+                replaceNextReplyRef.current = false; // the next reply is our line
+                send(speakVerbatim(agent.silentReplyLine));
+              }, SILENT_REPLY_WAIT_MS);
+              replaceNextReplyRef.current = agent.replacesSafetyMessage;
             }
             if (msg.response?.status === "completed") unansweredRef.current = false;
             // Generation is done; the voice is still playing what it queued.

@@ -25,7 +25,7 @@
 
 import { SHARED_PERSONA_PROMPT as SHARED } from "./shared-persona-prompt";
 import { localizeAgent } from "./japanese";
-import { SILENT_REPLY_LINE } from "./xai-silent-reply";
+import { REPLACES_SAFETY_MESSAGE, SILENT_REPLY_LINE } from "./xai-silent-reply";
 import type { Lang } from "@/lib/lang";
 // The full built-in roster (see docs.x.ai voice table for tone + samples);
 // `(string & {})` keeps autocomplete while admitting custom-voice IDs from
@@ -75,6 +75,8 @@ export interface XaiAgentConfig {
   languageHint?: string;
   /** Spoken as it stands if the caller gets no audible answer (xai-silent-reply.ts). */
   silentReplyLine: string;
+  /** Speak that line in place of xAI's own safety message, which is always English. */
+  replacesSafetyMessage: boolean;
   /** Tools enabled for the session (e.g. web_search). */
   tools: Array<{ type: string }>;
   /**
@@ -266,6 +268,7 @@ export function resolveXaiAgent(personaId?: string, lang: Lang = "en"): XaiAgent
       ...persona,
       languageHint: TRANSCRIPTION_LANGUAGE[lang],
       silentReplyLine: SILENT_REPLY_LINE[lang],
+      replacesSafetyMessage: REPLACES_SAFETY_MESSAGE[lang],
     },
     personaId,
     lang,

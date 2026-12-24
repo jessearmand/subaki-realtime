@@ -15,5 +15,7 @@ test("the spoken line is in the session's language, for every persona", () => {
   for (const id of ["aria", "echo", undefined]) {
     expect(resolveXaiAgent(id, "en").silentReplyLine).toStartWith("I heard you.");
     expect(resolveXaiAgent(id, "ja").silentReplyLine).toMatch(/緊急通報番号/);
+    expect(resolveXaiAgent(id, "en").replacesSafetyMessage).toBe(false);
+    expect(resolveXaiAgent(id, "ja").replacesSafetyMessage).toBe(true);
   }
 });

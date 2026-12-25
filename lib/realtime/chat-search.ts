@@ -13,6 +13,7 @@ import {
   WEB_SEARCH_TOOL_NAME,
   searchQueryFrom,
 } from "@/lib/firecrawl/config";
+import { contentText } from "./chat-content";
 
 export const SEARCH_CHAT_TOOL = {
   type: "function",
@@ -86,9 +87,10 @@ async function* turnEvents(turn: SearchTurn): AsyncGenerator<string> {
   const calls: ToolCall[] = [];
   let spoken = "";
   for await (const delta of readDeltas(turn.first)) {
-    if (typeof delta.content === "string" && delta.content) {
-      spoken += delta.content;
-      yield say(delta.content);
+    const text = contentText(delta.content);
+    if (text) {
+      spoken += text;
+      yield say(text);
     }
     for (const part of delta.tool_calls ?? []) {
       // A call streams in pieces under one index: id and name, then arguments.
@@ -127,7 +129,8 @@ async function* turnEvents(turn: SearchTurn): AsyncGenerator<string> {
     // "Let me look that up." and the answer are two sentences.
     if (spoken) yield say(" ");
     for await (const delta of readDeltas(next)) {
-      if (typeof delta.content === "string" && delta.content) yield say(delta.content);
+      const text = contentText(delta.content);
+      if (text) yield say(text);
     }
   }
   yield "[DONE]";

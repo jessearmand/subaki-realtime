@@ -31,14 +31,17 @@ export interface LmBackendConfig {
 export interface LmModel {
   /** Stable key used by `default` / a persona's `lmModelId`. */
   id: string;
-  /** Human label (for docs / a future picker). */
+  /** Human label, shown in the Providers model picker. */
   label: string;
   /** Backend id — a key of `backends`. */
   backend: string;
   /** Upstream model id (HF repo or Mistral model name). */
   model: string;
   temperature: number;
+  /** Output cap. A model that always reasons spends part of it on thinking. */
   maxTokens: number;
+  /** Like the backend's `extraBody`, for this model only; wins over it. */
+  extraBody?: Record<string, unknown>;
 }
 
 interface LmCatalog {
@@ -55,6 +58,13 @@ export const LM_MODELS: LmModel[] = CONFIG.models;
 /** Look up a backend by id (undefined if not in the catalog). */
 export function resolveLmBackend(id: string): LmBackendConfig | undefined {
   return LM_BACKENDS[id];
+}
+
+/** The catalog's extra request fields for a model on a backend. Looked up by
+ *  upstream model id, which is what the browser sends to /api/llm. */
+export function lmExtraBody(backendId: string, model: string): Record<string, unknown> {
+  const entry = LM_MODELS.find((m) => m.backend === backendId && m.model === model);
+  return { ...LM_BACKENDS[backendId]?.extraBody, ...entry?.extraBody };
 }
 
 /** Resolve a model by id, falling back to the catalog `default`, then the first

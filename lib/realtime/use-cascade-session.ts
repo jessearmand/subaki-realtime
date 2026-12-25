@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SIGN_IN_EXPIRED_CAPTION, SignInExpiredError, apiFetch } from "@/lib/auth/api-fetch";
 import type { Persona } from "@/lib/data";
 import { resolveCascadeAgent } from "./cascade-agent";
+import { contentText } from "./chat-content";
 import { MistralStt } from "./mistral-stt";
 import { DEFAULT_STT_BACKEND_ID, DEFAULT_TTS_BACKEND_ID, resolveSttBackend } from "./voice-config";
 import type { CallState, SessionTurn } from "./types";
@@ -449,7 +450,7 @@ export function useCascadeSession(
             try {
               const event = JSON.parse(data);
               if (event?.status === "searching") setCaption("searching the web…");
-              delta = event?.choices?.[0]?.delta?.content ?? "";
+              delta = contentText(event?.choices?.[0]?.delta?.content);
             } catch {
               continue;
             }

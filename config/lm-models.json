@@ -1,5 +1,5 @@
 {
-  "note": "LM catalog for the cascade (STT -> LM -> TTS) engine. Change `default` to switch the model every cascade persona uses; add entries to `models` to make more available (no live API list needed). A persona can also pin a model via `lmModelId` in lib/realtime/cascade-agent.ts. `backends[*].envKey` names a fnox/env secret read server-side in app/api/llm/route.ts — values never reach the browser; an empty envKey marks a keyless backend (local server) and no Authorization header is sent. `supportsThinking` sends chat_template_kwargs.enable_thinking:false (reasoning models); leave false for APIs that reject unknown fields (Mistral 422s, and the HF router now rejects it with wrong_api_format). `supportsTools` offers the LM the web_search function when the caller has Firecrawl access; leave it out until the backend is known to take tools. `extraBody` merges backend-specific fields into the upstream request (the tinker backend uses it to send reasoning_effort:none — Inkling is a hybrid reasoning model and would otherwise think at effort 0.9 before the first spoken token; its reasoning streams on reasoning_content, which the client ignores). HF models pick an inference provider with a `:provider` suffix (e.g. `:fastest`, `:cerebras`). Tinker model ids come from https://tinker-docs.thinkingmachines.ai/tinker/models.json (all models) and .../tinker/serverless.json (the serverless-inference beta tier, Inkling family only); `:peft:262144` = 256K context. Serverless ids for Inkling and Inkling-Small carry a `:sampling-nvfp4` suffix; Inkling 2 Small's serverless id is its plain 256K id, so one catalog entry covers both. The `local` backend expects `mise run lm-local` (llama-server, port 8001); its model id must match the server's --alias. See README 'Configuring the cascade LM'.",
+  "note": "LM catalog for the cascade (STT -> LM -> TTS) engine. Change `default` to switch the model every cascade persona uses; add entries to `models` to make more available (no live API list needed). A persona can also pin a model via `lmModelId` in lib/realtime/cascade-agent.ts. `backends[*].envKey` names a fnox/env secret read server-side in app/api/llm/route.ts — values never reach the browser; an empty envKey marks a keyless backend (local server) and no Authorization header is sent. `supportsThinking` sends chat_template_kwargs.enable_thinking:false (reasoning models); leave false for APIs that reject unknown fields (Mistral 422s, and the HF router now rejects it with wrong_api_format). `supportsTools` offers the LM the web_search function when the caller has Firecrawl access; leave it out until the backend is known to take tools. `extraBody` merges backend-specific fields into the upstream request (the tinker backend uses it to send reasoning_effort:none — its hybrid reasoning models would otherwise think before the first spoken token; the reasoning streams on reasoning_content, which the client ignores). A model can carry its own `extraBody`, which wins over the backend's: Mistral 5 can't turn reasoning off, so it runs at reasoning_effort:low, and it takes no temperature but 1. Thinking counts toward `maxTokens`, hence the higher limit there and on Inkling 2 Mini, which can still reason at reasoning_effort:none. HF models pick an inference provider with a `:provider` suffix (e.g. `:fastest`, `:cerebras`). Tinker model ids come from https://tinker-docs.thinkingmachines.ai/tinker/models.json; a `:peft:262144` suffix = 256K context. Ids ending in `:serving` (.../tinker/serverless.json) work only on Tinker Serving, a separate endpoint (serving.thinkingmachines.dev) that needs its addendum accepted, so they fail on this backend. The `local` backend expects `mise run lm-local` (llama-server, port 8001); its model id must match the server's --alias. See README 'Configuring the cascade LM'.",
   "default": "gemma-4-31b",
   "backends": {
     "hf": {
@@ -45,10 +45,32 @@
       "maxTokens": 200
     },
     {
-      "id": "mistral-small-2603",
-      "label": "Mistral Small 2603",
+      "id": "mistral-5-flash",
+      "label": "Mistral 5 Flash",
       "backend": "mistral",
-      "model": "mistral-small-2603",
+      "model": "mistral-5-flash",
+      "temperature": 1,
+      "maxTokens": 1000,
+      "extraBody": {
+        "reasoning_effort": "low"
+      }
+    },
+    {
+      "id": "mistral-5-nano",
+      "label": "Mistral 5 Nano",
+      "backend": "mistral",
+      "model": "mistral-5-nano",
+      "temperature": 1,
+      "maxTokens": 1000,
+      "extraBody": {
+        "reasoning_effort": "low"
+      }
+    },
+    {
+      "id": "deepseek-v4-1-flash",
+      "label": "DeepSeek V4.1 Flash 1017 · Mistral",
+      "backend": "mistral",
+      "model": "deepseek-v4-1-flash-1017",
       "temperature": 0.7,
       "maxTokens": 200
     },
@@ -61,68 +83,20 @@
       "maxTokens": 200
     },
     {
-      "id": "inkling",
-      "label": "Inkling · Tinker",
+      "id": "nemotron-3-5-lightning",
+      "label": "Nemotron 3.5 Lightning · Tinker",
       "backend": "tinker",
-      "model": "thinkingmachines/Inkling",
+      "model": "nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16:peft:262144",
       "temperature": 0.7,
       "maxTokens": 200
     },
     {
-      "id": "inkling-256k",
-      "label": "Inkling 256K · Tinker",
+      "id": "inkling-2-mini",
+      "label": "Inkling 2 Mini · Tinker",
       "backend": "tinker",
-      "model": "thinkingmachines/Inkling:peft:262144",
+      "model": "thinkingmachines/Inkling-2-Mini",
       "temperature": 0.7,
-      "maxTokens": 200
-    },
-    {
-      "id": "inkling-small",
-      "label": "Inkling Small · Tinker",
-      "backend": "tinker",
-      "model": "thinkingmachines/Inkling-Small",
-      "temperature": 0.7,
-      "maxTokens": 200
-    },
-    {
-      "id": "inkling-small-256k",
-      "label": "Inkling Small 256K · Tinker",
-      "backend": "tinker",
-      "model": "thinkingmachines/Inkling-Small:peft:262144",
-      "temperature": 0.7,
-      "maxTokens": 200
-    },
-    {
-      "id": "inkling-2-small",
-      "label": "Inkling 2 Small · Tinker",
-      "backend": "tinker",
-      "model": "thinkingmachines/Inkling-2-Small",
-      "temperature": 0.7,
-      "maxTokens": 200
-    },
-    {
-      "id": "inkling-2-small-256k",
-      "label": "Inkling 2 Small 256K · Tinker serverless",
-      "backend": "tinker",
-      "model": "thinkingmachines/Inkling-2-Small:peft:262144",
-      "temperature": 0.7,
-      "maxTokens": 200
-    },
-    {
-      "id": "inkling-serverless",
-      "label": "Inkling · Tinker serverless",
-      "backend": "tinker",
-      "model": "thinkingmachines/Inkling:peft:262144:sampling-nvfp4",
-      "temperature": 0.7,
-      "maxTokens": 200
-    },
-    {
-      "id": "inkling-small-serverless",
-      "label": "Inkling Small · Tinker serverless",
-      "backend": "tinker",
-      "model": "thinkingmachines/Inkling-Small:peft:262144:sampling-nvfp4",
-      "temperature": 0.7,
-      "maxTokens": 200
+      "maxTokens": 1000
     }
   ]
 }

@@ -52,8 +52,9 @@ forwards frames verbatim both ways. `MISTRAL_API_KEY` never reaches the client.
 
 - `mise run dev` starts the proxy automatically (and stops it with the server).
   Standalone: `mise run stt-proxy` / `mise run stop-stt-proxy`
-  (port `STT_PROXY_PORT`, default 3001; `/health` endpoint for checks).
-- Browser-side URL: `NEXT_PUBLIC_MISTRAL_STT_WS` (default `ws://localhost:3001`).
+  (port `STT_PROXY_PORT`, default `PORT`+1, so 3001; `/health` endpoint for checks).
+- Browser-side URL: `NEXT_PUBLIC_MISTRAL_STT_WS` (default `ws://localhost:3001`;
+  `mise run dev` points it at the proxy's port).
 - **Reconnect**: if the STT socket dies mid-call, `use-cascade-session.ts`
   retries up to `MAX_STT_RECONNECTS` (2) with a 500 ms delay, then falls back
   **loudly** (console warning) to browser **Web Speech** (Chrome-only) for the

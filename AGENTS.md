@@ -30,7 +30,7 @@ Secrets live in **fnox** (`fnox.toml`, OS keychain-backed): `ELEVENLABS_API_KEY`
 
 - Run secret-needing commands as **`fnox exec -- <cmd>`**. `fnox activate`'s shell hook doesn't fire in non-interactive shells (agent tool calls), so don't rely on it.
 - **mise tasks** (`mise.toml`) wrap the common processes:
-  - `mise run dev`: `fnox exec -- bun run dev`, plus the Mistral STT proxy (:3001) in the background.
+  - `mise run dev`: `fnox exec -- bun run dev`, plus the Mistral STT proxy in the background. `PORT` picks the app's port (default 3000) and the proxy takes `PORT`+1 unless `STT_PROXY_PORT` is set: `PORT=3005 mise run dev`, then `PORT=3005 mise run stop`.
   - `mise run stop`: kills whatever holds `PORT` (default 3000). This is the reliable way to clear an orphaned `next dev`, which has no stop of its own.
   - Local inference for the cascade and KYUTAI engines: `lm-local` (:8001), `audio-local` (:8002), `local-stack` (both), `personaplex-local` (:8998), each with a matching `stop-*` task. These expect sibling checkouts under `~/Develop/` and Apple-silicon tooling, so they only run on the maintainer's machine.
 - `NEXT_PUBLIC_ELEVENLABS_AGENT_ID` (the fallback agent) is set in `mise.toml [env]`. Agent IDs are **not secret** (public-widget embeddable). Override it inline for a quick test: `NEXT_PUBLIC_ELEVENLABS_AGENT_ID=<id> bun run dev`.

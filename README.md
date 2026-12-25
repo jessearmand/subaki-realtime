@@ -35,7 +35,13 @@ Or via **mise** tasks (load fnox secrets and give you a clean stop):
 ```bash
 mise run dev       # dev server + Mistral STT proxy (all fnox keys loaded)
 mise run stop      # stop the server on PORT (default 3000)
+
+PORT=3005 mise run dev    # another port, e.g. when 3000 is taken
+PORT=3005 mise run stop
 ```
+
+The STT proxy takes the port after the app's (3001 by default, 3006 above). Set
+`STT_PROXY_PORT` to put it elsewhere. A port already in use is an error.
 
 `mise run dev` also starts the realtime-STT proxy in the background (and stops it
 with the server) so the cascade engine works out of the box — see the Cascade

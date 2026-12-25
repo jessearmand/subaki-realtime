@@ -21,7 +21,12 @@
 // module is server-only via node:fs/node:crypto).
 import { localizeAgent } from "./japanese";
 import type { Lang } from "@/lib/lang";
-import { FIRECRAWL_MCP_URL } from "@/lib/firecrawl/config";
+import {
+  FIRECRAWL_MCP_URL,
+  WEB_SEARCH_DESCRIPTION,
+  WEB_SEARCH_PARAMETERS,
+  WEB_SEARCH_TOOL_NAME,
+} from "@/lib/firecrawl/config";
 import {
   OPENAI_REALTIME_MODEL,
   OPENAI_TRANSCRIPTION_MODEL,
@@ -457,7 +462,19 @@ export function firecrawlMcpTool(authorization: string): McpToolConfig {
 }
 
 /**
- * Appended to the persona instructions when Firecrawl tools are live, so the
+ * With a Firecrawl API key instead of the OAuth connection: the browser gets the
+ * call and answers it through /api/firecrawl/search, so the key stays on the
+ * server. When to use it, and how to talk about it, is in the description.
+ */
+export const WEB_SEARCH_FUNCTION_TOOL: FunctionToolConfig = {
+  type: "function",
+  name: WEB_SEARCH_TOOL_NAME,
+  description: WEB_SEARCH_DESCRIPTION,
+  parameters: WEB_SEARCH_PARAMETERS,
+};
+
+/**
+ * Appended to the persona instructions when Firecrawl MCP tools are live, so the
  * model knows it can reach the web and how to narrate doing so out loud.
  */
 export const FIRECRAWL_TOOL_GUIDANCE = `

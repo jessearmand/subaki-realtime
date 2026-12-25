@@ -280,6 +280,34 @@ Secrets in **fnox**: `OPENAI_API_KEY` (required), `ARCHIL_API_KEY` (to store
 and list calls) and `MEM0_API_KEY` (memory). Without the Archil or mem0 key,
 calls still work, but they are not stored or remembered.
 
+### Web search
+
+The `search.web` tool in Settings uses the voice model's own web search where
+there is one, and **Firecrawl** where there isn't:
+
+| Row | Web search |
+| --- | --- |
+| XAI, GOOGLE, OPENAI LIVE | built in (`web_search`, `googleSearch`, hosted `web_search`) |
+| OPENAI, ELEVENLABS, MISTRAL | Firecrawl |
+| FAL.AI, KYUTAI | none: PersonaPlex takes no tools |
+
+Give Firecrawl access in one of two ways; without either, those rows run
+without web search:
+
+- **An API key** in Settings → PROVIDER KEYS (FIRECRAWL), or for the owner
+  `FIRECRAWL_API_KEY` in the server's environment. It isn't listed in
+  `fnox.toml`; to keep it in fnox, add a provider and secret entry like the
+  others there.
+- **The OAuth connection** described in the next section.
+
+ElevenLabs agents also need the `web_search` client tool attached, once, with a
+key that has `convai_write`. Without `--apply` the script only shows what would
+change:
+
+```bash
+fnox exec -- bun run scripts/elevenlabs/web-search-tool.ts --apply
+```
+
 ### Web tools via Firecrawl MCP (OAuth)
 
 The OPENAI engine can search and read the live web through **Firecrawl's
@@ -292,7 +320,7 @@ the tools. The tool surface is deliberately narrow: `firecrawl_search` +
 `lib/realtime/openai-agent.ts`.
 
 Auth uses Firecrawl's **keyless OAuth endpoint** (`https://mcp.firecrawl.dev/v2/mcp`)
-instead of the API-key-in-URL form, so no `fc-` key exists anywhere in the app:
+instead of the API-key-in-URL form, so this path needs no `fc-` key:
 
 1. Start the dev server and open **`http://localhost:3000/api/firecrawl/oauth/start`**
    once. This registers a public OAuth client (Dynamic Client Registration),
@@ -303,7 +331,8 @@ instead of the API-key-in-URL form, so no `fc-` key exists anywhere in the app:
    upkeep after the one-time consent.
 3. On each CALL, the session hook POSTs `/api/firecrawl/token` and, if
    connected, injects the MCP tool (plus a `# Web Tools` prompt section) into
-   the session config. Not connected → the call proceeds voice-only.
+   the session config. Not connected, but with an API key → the app's own
+   `web_search` function instead. Neither → the call proceeds voice-only.
 
 The browser sees only the short-lived scoped access token — that is the OAuth
 trade Firecrawl documents (revocable per-client, small blast radius), versus a

@@ -21,6 +21,9 @@ export const OPENAI_LIVE_MODEL: string = catalog.openaiLive.model;
 /** Text model that titles and summarizes a finished OPENAI LIVE call (lib/conversations/live-digest.ts). */
 export const OPENAI_LIVE_SUMMARY_MODEL: string = catalog.openaiLive.summaryModel;
 
+/** Responses model GPT-Live hands a web search to; it must support the hosted web_search tool. */
+export const OPENAI_LIVE_SEARCH_MODEL: string = catalog.openaiLive.searchModel;
+
 /** OpenAI input-audio transcription model paired with the realtime model. */
 export const OPENAI_TRANSCRIPTION_MODEL: string = catalog.openai.transcriptionModel;
 

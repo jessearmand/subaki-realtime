@@ -224,7 +224,19 @@ export async function exchangeCode(
  * rotated refresh token) when the stored one is expired or about to expire.
  * Returns null when the user hasn't completed the OAuth flow yet.
  */
-export async function getValidAccessToken(caller: Caller): Promise<string | null> {
+export function getValidAccessToken(caller: Caller): Promise<string | null> {
+  // One at a time per account: a refresh token works once, and Firecrawl
+  // revokes the whole connection when a second refresh reuses it.
+  const running = pendingTokens.get(caller.recordId);
+  if (running) return running;
+  const next = loadOrRefresh(caller).finally(() => pendingTokens.delete(caller.recordId));
+  pendingTokens.set(caller.recordId, next);
+  return next;
+}
+
+const pendingTokens = new Map<string, Promise<string | null>>();
+
+async function loadOrRefresh(caller: Caller): Promise<string | null> {
   const store = await loadStore(caller);
   const tokens = store.tokens;
   if (!tokens) return null;

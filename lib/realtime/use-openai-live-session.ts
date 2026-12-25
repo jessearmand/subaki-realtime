@@ -44,6 +44,8 @@ const IGNORED_EVENTS = new Set([
   "session.thinking.appended",
   "session.usage.updated",
   "session.updated",
+  // Progress of a hosted web search; its answer arrives as speech.
+  "response.event",
 ]);
 
 export interface OpenaiLiveSession {
@@ -62,6 +64,8 @@ export interface OpenaiLiveSession {
 export interface OpenaiLiveOptions {
   /** The memory.recall tool: recall before and ingest after the call (server-side). */
   memoryEnabled: boolean;
+  /** The search.web tool: OpenAI's hosted web search. Read when a call starts. */
+  webSearch: boolean;
   /** A stored OPENAI LIVE call to continue, armed by useResume. */
   resume: ConversationDetail | null;
 }
@@ -107,7 +111,7 @@ export function useOpenaiLiveSession(
   active: boolean,
   persona: Persona | undefined,
   lang: Lang,
-  { memoryEnabled, resume }: OpenaiLiveOptions,
+  { memoryEnabled, webSearch, resume }: OpenaiLiveOptions,
 ): OpenaiLiveSession {
   const [callState, setCallState] = useState<CallState>("idle");
   const [turns, setTurns] = useState<SessionTurn[]>([]);
@@ -122,6 +126,8 @@ export function useOpenaiLiveSession(
   langRef.current = lang;
   const memoryRef = useRef(memoryEnabled);
   memoryRef.current = memoryEnabled;
+  const webSearchRef = useRef(webSearch);
+  webSearchRef.current = webSearch;
   const resumeRef = useRef(resume);
   resumeRef.current = resume;
   const mutedRef = useRef(false);
@@ -206,8 +212,11 @@ export function useOpenaiLiveSession(
           break;
         }
         case "session.delegation.created":
-          // Nothing is behind client delegation here; answer so the turn can't stall.
-          if (ev.delegation?.id) {
+          if (ev.delegation?.target === "responses") {
+            // OpenAI runs the web search and gives GPT-Live the result.
+            setCaption("searching the web…");
+          } else if (ev.delegation?.id) {
+            // Nothing is behind client delegation here; answer so the turn can't stall.
             conn.send({
               type: "session.commentary.append",
               event_id: `no-backend-${ev.delegation.id}`,
@@ -264,6 +273,7 @@ export function useOpenaiLiveSession(
           personaId: personaRef.current?.id,
           lang: langRef.current,
           memory: memoryRef.current,
+          webSearch: webSearchRef.current,
           resumeId: resumeRef.current?.id ?? null,
         },
         () => connRef.current !== conn,

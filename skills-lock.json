@@ -1,47 +1,48 @@
 {
-  "version": 1,
   "skills": {
     "agents": {
-      "source": "elevenlabs/skills",
-      "sourceType": "github",
+      "commit": "0b96c4747da23706eb3dcd1a305f3424417d3c10",
+      "computedHash": "5f54e97ca02de0d9d6b3e86c088d727160985479c2156b7c3240f1e6a71a67f2",
       "skillPath": "agents/SKILL.md",
-      "computedHash": "b08efb10464acd6f6759d19dc70949cf1deb2c46af31bd61aabc3aa9f90d485d"
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
     },
     "setup-api-key": {
-      "source": "elevenlabs/skills",
-      "sourceType": "github",
+      "computedHash": "a7861a506946fe70b8026bb84c427399d440fe20a030ce96704bd4704f1304ba",
       "skillPath": "setup-api-key/SKILL.md",
-      "computedHash": "cdfe132b922554fd7c2afe1ad22c0a96d95e5ed65af609a225131c6c7bd199cc"
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
     },
     "speech-engine": {
-      "source": "elevenlabs/skills",
-      "sourceType": "github",
+      "computedHash": "20089682e0b981131b30f8e263b3bc8dc13319d63aa1a2edb544da0e02f98bdd",
       "skillPath": "speech-engine/SKILL.md",
-      "computedHash": "17401132ef042e2b949b6946a2df0734a5e54d3c8aba6cf884dff0c4228b58e1"
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
     },
     "speech-to-text": {
-      "source": "elevenlabs/skills",
-      "sourceType": "github",
+      "computedHash": "2ea97cf745f81e0eb1095d1cff35ffe183e74fc1aa6039b6034703e118f4d7f1",
       "skillPath": "speech-to-text/SKILL.md",
-      "computedHash": "5fc18101504a58f47ce89feba6ba131fce5fb86998c867960e60ba5707557e6c"
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
     },
     "text-to-speech": {
-      "source": "elevenlabs/skills",
-      "sourceType": "github",
+      "computedHash": "cf48a28c2a9503706dc30af3402306cf34079fe716dc9afcf2480e816dba9e86",
       "skillPath": "text-to-speech/SKILL.md",
-      "computedHash": "21391cae9c77ac1f843c2001e489f84091bfc8bd2e1199e7f63786a5609d5904"
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
     },
     "voice-changer": {
-      "source": "elevenlabs/skills",
-      "sourceType": "github",
+      "computedHash": "b3b29be5243b0e1175d257d374347199e1bc7be4dccb0a3732288140e68edec3",
       "skillPath": "voice-changer/SKILL.md",
-      "computedHash": "013254bdcfcf979acaa4dd655b2ebc5c41bb05fa70b079a9eafb87df852c6d5d"
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
     },
     "voice-isolator": {
-      "source": "elevenlabs/skills",
-      "sourceType": "github",
+      "computedHash": "8bc07ba491ce751835f29027fb879f54e518851bcb60fd29d1e0c39cc3a2547d",
       "skillPath": "voice-isolator/SKILL.md",
-      "computedHash": "101c969424cbfeedaaef20470f5e679fac016f7b57677fbc3b71f419ac5dd032"
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

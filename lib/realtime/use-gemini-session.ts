@@ -82,6 +82,8 @@ export function useGeminiSession(
   active: boolean,
   persona?: Persona,
   lang: Lang = "en",
+  /** The search.web tool: Gemini's own googleSearch. Read when a call starts. */
+  webSearch: boolean = true,
 ): GeminiSession {
   const [callState, setCallState] = useState<CallState>("idle");
   const [turns, setTurns] = useState<SessionTurn[]>([]);
@@ -124,6 +126,8 @@ export function useGeminiSession(
   // Read at start(): the session language picks the prompt/greeting variant.
   const langRef = useRef(lang);
   langRef.current = lang;
+  const webSearchRef = useRef(webSearch);
+  webSearchRef.current = webSearch;
 
   const teardown = useCallback(() => {
     if (interruptTimerRef.current) {
@@ -340,7 +344,7 @@ export function useGeminiSession(
             },
             inputAudioTranscription: {},
             outputAudioTranscription: {},
-            tools: [{ googleSearch: {} }],
+            ...(webSearchRef.current ? { tools: [{ googleSearch: {} }] } : {}),
           },
         });
       };

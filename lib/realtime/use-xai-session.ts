@@ -73,7 +73,13 @@ function extractToken(data: unknown): string | null {
   return null;
 }
 
-export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "en"): XaiSession {
+export function useXaiSession(
+  active: boolean,
+  persona?: Persona,
+  lang: Lang = "en",
+  /** The search.web tool: Grok's own web_search. Read when a call starts. */
+  webSearch: boolean = true,
+): XaiSession {
   const [callState, setCallState] = useState<CallState>("idle");
   const [turns, setTurns] = useState<SessionTurn[]>([]);
   const [caption, setCaption] = useState("press CALL to begin");
@@ -118,6 +124,8 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
   // Read at start(): the session language picks the prompt/greeting variant.
   const langRef = useRef(lang);
   langRef.current = lang;
+  const webSearchRef = useRef(webSearch);
+  webSearchRef.current = webSearch;
 
   const clearSilentReplyTimer = useCallback(() => {
     if (silentReplyTimerRef.current) clearTimeout(silentReplyTimerRef.current);
@@ -341,7 +349,7 @@ export function useXaiSession(active: boolean, persona?: Persona, lang: Lang = "
               output: { format: { type: "audio/pcm", rate } },
             },
             turn_detection: agent.turnDetection,
-            tools: agent.tools,
+            tools: agent.tools.filter((t) => t.type !== "web_search" || webSearchRef.current),
           },
         });
       };

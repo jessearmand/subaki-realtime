@@ -130,6 +130,10 @@ list is fetched.
   (reasoning models answer immediately). Leave `false` for APIs that reject
   unknown fields — Mistral 422s on it, the HF router rejects it with
   `wrong_api_format`.
+- **`supportsTools`** offers the LM the `web_search` function (Firecrawl) when
+  the caller has access; the route runs the search mid-turn
+  (`lib/realtime/chat-search.ts`). Leave it out until the backend is known to
+  take tools: `tinker` is unverified.
 - **`extraBody`** merges backend-specific fields verbatim into the upstream
   request. The `tinker` backend (Thinking Machines' OpenAI-compatible endpoint,
   `TINKER_API_KEY`) uses it to send `reasoning_effort: "none"` — Inkling is a

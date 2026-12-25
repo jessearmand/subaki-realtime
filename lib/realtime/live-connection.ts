@@ -28,7 +28,7 @@ export interface LiveServerEvent {
   start_ms?: number;
   end_ms?: number;
   reason?: string;
-  delegation?: { id?: string };
+  delegation?: { id?: string; target?: string };
   error?: { message?: string; code?: string | null };
 }
 
@@ -36,6 +36,7 @@ export interface LiveStartParams {
   personaId?: string;
   lang: Lang;
   memory: boolean;
+  webSearch: boolean;
   /** A stored OPENAI LIVE call to continue. */
   resumeId: string | null;
 }

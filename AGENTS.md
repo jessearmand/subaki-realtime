@@ -26,7 +26,7 @@ It runs as `next dev` on localhost, and as a production build on the maintainer'
 
 ## Secrets & local services
 
-Secrets live in **fnox** (`fnox.toml`, OS keychain-backed): `ELEVENLABS_API_KEY`, `XAI_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `FAL_API_KEY`, `HF_TOKEN`, `TINKER_API_KEY`, `MEM0_API_KEY`, `ARCHIL_API_KEY`. Each is used only by a server route that mints a short-lived token, proxies the call, or stores data. No secret reaches the client.
+Secrets live in **fnox** (`fnox.toml`, OS keychain-backed): `ELEVENLABS_API_KEY`, `XAI_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `MISTRAL_API_KEY`, `FAL_API_KEY`, `HF_TOKEN`, `TINKER_API_KEY`, `MEM0_API_KEY`, `ARCHIL_API_KEY`, and optionally `FIRECRAWL_API_KEY` (not in `fnox.toml`; a key saved in Settings works too). Each is used only by a server route that mints a short-lived token, proxies the call, or stores data. No secret reaches the client.
 
 - Run secret-needing commands as **`fnox exec -- <cmd>`**. `fnox activate`'s shell hook doesn't fire in non-interactive shells (agent tool calls), so don't rely on it.
 - **mise tasks** (`mise.toml`) wrap the common processes:
@@ -85,9 +85,29 @@ Secrets live in **fnox** (`fnox.toml`, OS keychain-backed): `ELEVENLABS_API_KEY`
   - Add the token before giving an engine a Japanese path, and in any new engine.
 - Engine hooks emit status captions as **English sentinel strings**, and `localizeCaption` (`lib/i18n.ts`, `CAPTION_KEYS`) maps them to keys. Adding a caption means adding the sentinel to `CAPTION_KEYS` and its key to both tables; otherwise it shows in English during a Japanese session. Rarer error captions still pass through untranslated.
 
+### Web search (`lib/firecrawl/`)
+
+The live `search.web` tool. **The voice model's own web search comes first; Firecrawl is for the engines without one.** `Provider.search` (`lib/data.ts`) says which, and the tool's label in Settings and the call bar follows it. Turning the tool off disables both kinds, from the next CALL (ElevenLabs and the cascade: from the next search or turn).
+
+| Row | `search` | How |
+| --- | --- | --- |
+| XAI | `builtin` | `web_search` session tool |
+| GOOGLE | `builtin` | `googleSearch` in setup |
+| OPENAI LIVE | `builtin` | Responses delegation to `openaiLive.searchModel` with hosted `web_search` (`liveDelegation`); with search off, client delegation with nothing behind it |
+| OPENAI | `firecrawl` | Firecrawl MCP with the OAuth connection, else the `web_search` function through `/api/firecrawl/search` |
+| ELEVENLABS | `firecrawl` | `web_search` client tool, attached to the agents by `scripts/elevenlabs/web-search-tool.ts --apply` |
+| MISTRAL | `firecrawl` | LM function calling inside `/api/llm` (`chat-search.ts`), on backends with `supportsTools` in `config/lm-models.json` |
+| FAL.AI, KYUTAI | none | PersonaPlex takes no tools |
+
+- **Access** (`searchAccess`): the FIRECRAWL key (Settings, or `FIRECRAWL_API_KEY` for an owner) on the REST API, else the account's OAuth connection. Firecrawl accepts those OAuth tokens only on its MCP server, so that path is an MCP `tools/call`. Without either, calls work as before and have no web search.
+- **The API key never reaches the browser.** `/api/firecrawl/token` answers `mode: "function"` for a key, and hands out only the short-lived MCP token.
+- **The Realtime API never speaks tool results by itself.** After the response and all its calls end, the client sends `response.create` (`tool-follow-up.ts`), for MCP calls too.
+- One definition (name, description, parameters) in `lib/firecrawl/config.ts` serves every engine. When to search is in the description, so rerun the ElevenLabs script after changing it.
+- *Local check:* on each row, ask for today's news. The caption shows "searching the web…", then the answer is spoken without you saying anything more, in the session's language.
+
 ### Long-term memory (`lib/memory/`)
 
-mem0 gives the ElevenLabs and OPENAI LIVE engines a memory of the visitor across calls. Other engines don't use it yet. It is the live `memory.recall` tool (`lib/data.ts`; the other tools are still `preview` mocks): turning it off in Settings skips both recall and ingest.
+mem0 gives the ElevenLabs and OPENAI LIVE engines a memory of the visitor across calls. Other engines don't use it yet. It is the live `memory.recall` tool (`lib/data.ts`; `screen.capture` and `shell.exec` are still `preview` mocks): turning it off in Settings skips both recall and ingest.
 
 - **Shared by the seven aspects.** A standalone persona has its own scope: mem0 `user_id` `<visitor id>.<persona id>` (`scope.ts`), used by the ElevenLabs recall and ingest routes. OPENAI LIVE paths don't scope, so add it there before offering a standalone persona on that engine. Memory is scoped by mem0 `user_id` only, and persona, language and source go in metadata. That fits the fiction (seven aspects of one spirit), and it avoids a mem0 trap: an AND of `user_id` + `agent_id` returns nothing, because mem0 stores the entities separately.
 - **Identity** is an opaque `tsubaki-<uuid>` kept on the signed-in account (see [Sign-in and keys](#sign-in-and-keys)) and mirrored into localStorage (`lib/memory/user-id.ts`). It is the ElevenLabs session `userId` and the mem0 `user_id`. Never put a name or email in it. The server never trusts an id a browser sends; Settings → ACCOUNT shows who is signed in.

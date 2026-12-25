@@ -1,5 +1,5 @@
 {
-  "note": "LM catalog for the cascade (STT -> LM -> TTS) engine. Change `default` to switch the model every cascade persona uses; add entries to `models` to make more available (no live API list needed). A persona can also pin a model via `lmModelId` in lib/realtime/cascade-agent.ts. `backends[*].envKey` names a fnox/env secret read server-side in app/api/llm/route.ts — values never reach the browser; an empty envKey marks a keyless backend (local server) and no Authorization header is sent. `supportsThinking` sends chat_template_kwargs.enable_thinking:false (reasoning models); leave false for APIs that reject unknown fields (Mistral 422s, and the HF router now rejects it with wrong_api_format). `supportsTools` offers the LM the web_search function when the caller has Firecrawl access; leave it out until the backend is known to take tools. `extraBody` merges backend-specific fields into the upstream request (the tinker backend uses it to send reasoning_effort:none — its hybrid reasoning models would otherwise think before the first spoken token; the reasoning streams on reasoning_content, which the client ignores). A model can carry its own `extraBody`, which wins over the backend's: Mistral 5 can't turn reasoning off, so it runs at reasoning_effort:low, and it takes no temperature but 1. Thinking counts toward `maxTokens`, hence the higher limit there and on Inkling 2 Mini, which can still reason at reasoning_effort:none. HF models pick an inference provider with a `:provider` suffix (e.g. `:fastest`, `:cerebras`). Tinker model ids come from https://tinker-docs.thinkingmachines.ai/tinker/models.json; a `:peft:262144` suffix = 256K context. Ids ending in `:serving` (.../tinker/serverless.json) work only on Tinker Serving, a separate endpoint (serving.thinkingmachines.dev) that needs its addendum accepted, so they fail on this backend. The `local` backend expects `mise run lm-local` (llama-server, port 8001); its model id must match the server's --alias. See README 'Configuring the cascade LM'.",
+  "note": "LM catalog for the cascade (STT -> LM -> TTS) engine. Change `default` to switch the model every cascade persona uses; add entries to `models` to make more available (no live API list needed). A persona can also pin a model via `lmModelId` in lib/realtime/cascade-agent.ts. `backends[*].envKey` names a fnox/env secret read server-side in app/api/llm/route.ts — values never reach the browser; an empty envKey marks a keyless backend (local server) and no Authorization header is sent. `supportsThinking` sends chat_template_kwargs.enable_thinking:false (reasoning models); leave false for APIs that reject unknown fields (Mistral 422s, and the HF router now rejects it with wrong_api_format). `supportsTools` offers the LM the web_search function when the caller has Firecrawl access; leave it out until the backend is known to take tools. `extraBody` merges backend-specific fields into the upstream request (the tinker backend uses it to send reasoning_effort:none — its hybrid reasoning models would otherwise think before the first spoken token; the reasoning streams on reasoning_content, which the client ignores). A model can carry its own `extraBody`, which wins over the backend's: Mistral 5 can't turn reasoning off, so it runs at reasoning_effort:low, and it takes no temperature but 1. Thinking counts toward `maxTokens`, hence the higher limit there and on Inkling 2 Mini, which can still reason at reasoning_effort:none. HF models pick an inference provider with a `:provider` suffix (e.g. `:fastest`, `:cerebras`). Tinker model ids come from https://tinker-docs.thinkingmachines.ai/tinker/models.json; a `:peft:262144` suffix = 256K context. Ids ending in `:serving` (.../tinker/serverless.json) work only on the `tinker-serving` backend, and other ids only on `tinker`. Tinker Serving needs its addendum accepted once in the Tinker console; it answers much sooner, so prefer it for a model it offers. The `local` backend expects `mise run lm-local` (llama-server, port 8001); its model id must match the server's --alias. See README 'Configuring the cascade LM'.",
   "default": "gemma-4-31b",
   "backends": {
     "hf": {
@@ -24,6 +24,13 @@
       "url": "https://tinker.thinkingmachines.dev/services/tinker-prod/oai/api/v1/chat/completions",
       "envKey": "TINKER_API_KEY",
       "supportsThinking": false,
+      "extraBody": { "reasoning_effort": "none" }
+    },
+    "tinker-serving": {
+      "url": "https://serving.thinkingmachines.dev/prod/oai/api/v1/chat/completions",
+      "envKey": "TINKER_API_KEY",
+      "supportsThinking": false,
+      "supportsTools": true,
       "extraBody": { "reasoning_effort": "none" }
     }
   },
@@ -93,8 +100,8 @@
     {
       "id": "inkling-2-mini",
       "label": "Inkling 2 Mini · Tinker",
-      "backend": "tinker",
-      "model": "thinkingmachines/Inkling-2-Mini",
+      "backend": "tinker-serving",
+      "model": "thinkingmachines/Inkling-2-Mini:peft:262144:serving",
       "temperature": 0.7,
       "maxTokens": 1000
     }

@@ -33,11 +33,11 @@ Set `ELEVENLABS_API_KEY` in your environment — the CLI picks it up automatical
 export ELEVENLABS_API_KEY="your-api-key"
 ```
 
-Or authenticate with OAuth, which stores credentials in the OS keyring:
+Or authenticate with OAuth, which stores credentials in the OS keyring (`onboard init` already did this when the user approved in the browser):
 
 ```bash
 elevenlabs auth login          # Authenticate with OAuth
-elevenlabs auth whoami         # Verify current login status
+elevenlabs auth status         # Verify current login status
 elevenlabs auth logout         # Remove stored credentials
 ```
 
@@ -135,7 +135,7 @@ Every REST endpoint is available as a CLI subcommand. Set your API key as an env
 export ELEVENLABS_API_KEY="your-api-key"
 
 elevenlabs agents create \
-  --json '{"name": "My Agent", "conversation_config": {"agent": {"prompt": {"prompt": "You are helpful.", "llm": "gemini-2.0-flash"}}, "tts": {"voice_id": "JBFqnCBsd6RMkjVDRZzb"}}}'
+  --json '{"name": "My Agent", "conversation_config": {"agent": {"prompt": {"prompt": "You are helpful.", "llm": "gemini-3.5-flash"}}, "tts": {"voice_id": "JBFqnCBsd6RMkjVDRZzb"}}}'
 ```
 
 ## Getting an API Key

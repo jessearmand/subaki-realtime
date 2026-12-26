@@ -48,6 +48,10 @@ service = "fnox"
 type = "keychain"
 service = "fnox"
 
+[providers.firecrawl]
+type = "keychain"
+service = "fnox"
+
 [secrets]
 ELEVENLABS_API_KEY= { provider = "ElevenLabs", value = "ELEVENLABS_API_KEY" }
 XAI_API_KEY= { provider = "xai", value = "XAI_API_KEY" }
@@ -59,6 +63,7 @@ GEMINI_API_KEY= { provider = "google", value = "GEMINI_API_KEY" }
 TINKER_API_KEY= { provider = "tinker", value = "TINKER_API_KEY" }
 MEM0_API_KEY= { provider = "mem0", value = "MEM0_API_KEY" }
 ARCHIL_API_KEY= { provider = "archil", value = "ARCHIL_API_KEY" }
+FIRECRAWL_API_KEY= { provider = "firecrawl", value = "FIRECRAWL_API_KEY" }
 
 [profiles.remote.secrets]
 CLAUDE_CODE_OAUTH_TOKEN= { provider = "anthropic", value = "CLAUDE_CODE_OAUTH_TOKEN" }

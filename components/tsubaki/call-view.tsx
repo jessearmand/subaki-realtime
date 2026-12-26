@@ -73,6 +73,9 @@ export function CallView({
   }, [tweaks.transcript]);
 
   const live = isLive(callState);
+  // The turn waits for SEND only in push-to-talk. Otherwise silence ends it too
+  // and SEND is just a shortcut, so nothing should say the turn is held.
+  const manualTurn = canSendTurn && sendTurnEnabled && tweaks.pushToTalk;
   const mm = String(Math.floor(elapsed / 60)).padStart(2, "0");
   const ss = String(elapsed % 60).padStart(2, "0");
 
@@ -123,9 +126,9 @@ export function CallView({
                 getOutputVolume={session.getOutputVolume}
               />
               {/* Manual-turn "hold" ring — a held, slowly-rotating dashed ring that
-                  reads differently from auto pulse rings: this engine ends the turn
-                  only when the user presses SEND (cascade STT, half-duplex). */}
-              {canSendTurn && sendTurnEnabled && <div className="tb-orb-hold" />}
+                  reads differently from auto pulse rings: in push-to-talk the
+                  turn ends only when the user presses SEND (cascade engine). */}
+              {manualTurn && <div className="tb-orb-hold" />}
             </div>
             {/* Bars while listening, the agent's waveform while speaking. The slot
                 keeps its height in every state: sizing it to its content re-centred
@@ -151,9 +154,7 @@ export function CallView({
                 </span>
               )}
             </div>
-            {canSendTurn && sendTurnEnabled && (
-              <div className="tb-call-manual-hint">{t("call.manualHint")}</div>
-            )}
+            {manualTurn && <div className="tb-call-manual-hint">{t("call.manualHint")}</div>}
           </div>
 
           {tweaks.transcript !== "off" && (
@@ -191,7 +192,7 @@ export function CallView({
           {canSendTurn && (
             <Btn
               small
-              primed={sendTurnEnabled}
+              primed={manualTurn}
               onClick={session.sendTurn}
               disabled={!sendTurnEnabled}
               aria-label={t("aria.send")}

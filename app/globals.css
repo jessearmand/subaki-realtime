@@ -651,7 +651,7 @@
   position: relative;
 }
 /* Manual-turn "hold" ring — a held, slowly-rotating dashed ring shown only while
-   LISTENING on a half-duplex (cascade) engine, where the turn ends on SEND. Reads
+   LISTENING in push-to-talk (cascade engine), where the turn ends on SEND. Reads
    differently from the auto pulse rings, which would imply automatic end-of-turn. */
 .tb-orb-hold {
   position: absolute;
@@ -742,8 +742,8 @@
   font-size: 10px;
   letter-spacing: 0.08em;
 }
-/* Manual-turn hint — silence gate is off on this engine, so the user ends the
-   turn with SEND. Shown under the orb state while listening on cascade. */
+/* Manual-turn hint — push-to-talk turns the silence gate off, so the user ends
+   the turn with SEND. Shown under the orb state while listening on cascade. */
 .tb-call-manual-hint {
   margin-top: 6px;
   font-size: 9.5px;

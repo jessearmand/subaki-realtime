@@ -22,7 +22,7 @@ import { requireUser } from "@/lib/auth/require-user";
 import { missingEnvKeyMessage, resolveEnvKey } from "@/lib/keys/resolve";
 import { formatResults, searchAccess, searchWeb } from "@/lib/firecrawl/search";
 import { SEARCH_CHAT_TOOL, streamSearchTurn, type ChatMessage } from "@/lib/realtime/chat-search";
-import { DEFAULT_LM_MODEL, resolveLmBackend } from "@/lib/realtime/lm-config";
+import { DEFAULT_LM_MODEL, lmExtraBody, resolveLmBackend } from "@/lib/realtime/lm-config";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,10 +67,10 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ error: "model and messages are required." }, { status: 400 });
   }
 
-  // Backend-specific dialect fields (e.g. Tinker's reasoning_effort) come first so
+  // Backend- and model-specific dialect fields (e.g. reasoning_effort) come first so
   // the core request fields below can never be overridden by catalog data.
   const upstreamBody: Record<string, unknown> = {
-    ...backend.extraBody,
+    ...lmExtraBody(backendId, body.model),
     model: body.model,
     messages: body.messages,
     stream: true,

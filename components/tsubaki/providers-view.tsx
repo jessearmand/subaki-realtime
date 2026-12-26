@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import { Tag, Hr, Spec } from "./primitives";
+import { LmModelPicker } from "./lm-model-picker";
 import { useT } from "./i18n-context";
 import { formatExec, type Translate } from "@/lib/i18n";
 import { PROVIDERS, type JaSupport, type Provider } from "@/lib/data";
@@ -115,29 +116,12 @@ export function ProvidersView({
                   <tr className={`tb-prov-inset-row ${on ? "on" : ""}`}>
                     <td />
                     <td colSpan={4} className="tb-prov-inset">
-                      <div className="tb-prov-inset-inner">
-                        <span className="tb-prov-inset-l">{t("providers.lmModel")}</span>
-                        <span className="tb-prov-models">
-                          {models.map((m) => {
-                            const sel = m.id === lmModelId;
-                            return (
-                              <button
-                                key={m.id}
-                                type="button"
-                                className={`tb-prov-model ${sel ? "on" : ""}`}
-                                style={sel ? { borderColor: accent, color: accent } : undefined}
-                                aria-pressed={sel}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setLmModelId(m.id);
-                                }}
-                              >
-                                {m.label}
-                              </button>
-                            );
-                          })}
-                        </span>
-                      </div>
+                      <LmModelPicker
+                        models={models}
+                        modelId={lmModelId}
+                        accent={accent}
+                        onSelect={setLmModelId}
+                      />
                     </td>
                   </tr>
                 )}

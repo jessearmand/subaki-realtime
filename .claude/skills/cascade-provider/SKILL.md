@@ -23,7 +23,7 @@ Secrets live in **fnox** (`fnox.toml`), never in `.env` files:
 | --- | --- |
 | `MISTRAL_API_KEY` | realtime STT (proxy), TTS, and the `mistral` LM backend |
 | `HF_TOKEN` | LM backend `hf` (HF Inference router) |
-| `TINKER_API_KEY` | LM backend `tinker` (Thinking Machines Inkling) |
+| `TINKER_API_KEY` | LM backends `tinker` (Nemotron 3.5 Lightning) and `tinker-serving` (Inkling 2 Mini) |
 
 All keys are read server-side only (routes/proxy); the browser never sees them.
 
@@ -124,7 +124,8 @@ list is fetched.
 - **`default`** — the model id every persona uses (currently `gemma-4-31b`).
 - **`backends`** — `hf` (HF router; models can pin a provider with a
   `:provider` suffix like `:fastest`, `:cerebras`), `mistral`, `local`
-  (keyless — empty `envKey` means no Authorization header), and `tinker`.
+  (keyless — empty `envKey` means no Authorization header), `tinker`, and
+  `tinker-serving`.
 - **`envKey`** names the fnox secret read server-side; only the env-var *name*
   and public URL live in the file.
 - **`supportsThinking`** sends `chat_template_kwargs.enable_thinking:false`
@@ -136,21 +137,26 @@ list is fetched.
   (`lib/realtime/chat-search.ts`). Leave it out until the backend is known to
   take tools: `tinker` is unverified.
 - **`extraBody`** merges backend-specific fields verbatim into the upstream
-  request. The `tinker` backend (Thinking Machines' OpenAI-compatible endpoint,
-  `TINKER_API_KEY`) uses it to send `reasoning_effort: "none"` — Inkling is a
-  hybrid reasoning model that would otherwise think at effort 0.9 before the
-  first spoken token. Its reasoning streams on a separate `reasoning_content`
-  field the client ignores, so chain-of-thought can never reach TTS.
-- The catalog carries **eight Inkling variants**: `Inkling` and
-  `Inkling-Small`, each as base, 256K (`:peft:262144`), and serverless
-  (`:peft:262144:sampling-nvfp4`, beta tier); plus `Inkling-2-Small` as base
-  and 256K. Inkling 2 Small is text + vision (no audio input), which doesn't
-  matter here — the cascade sends it text.
-- Tinker publishes two machine-readable catalogs: `tinker/models.json` (all
-  models) and `tinker/serverless.json` (the serverless beta tier). Inkling and
-  Inkling-Small serverless ids end in `:sampling-nvfp4`; Inkling 2 Small's
-  serverless id is its plain `:peft:262144` id, so `inkling-2-small-256k` is
-  also the serverless entry. Re-check both files when adding variants.
+  request. The `tinker` backends (Thinking Machines' OpenAI-compatible endpoints,
+  `TINKER_API_KEY`) use it to send `reasoning_effort: "none"`: their hybrid
+  reasoning models would otherwise think before the first spoken token. Their
+  reasoning streams on a separate `reasoning_content` field the client ignores,
+  so chain-of-thought can never reach TTS.
+- **A model's own `extraBody`** wins over its backend's (`lmExtraBody` in
+  `lm-config.ts`). Mistral 5 Flash and Nano need it: they reject
+  `reasoning_effort: "none"` (only `low`, `high`, `max`) and any
+  `temperature` but 1. They always think, and the thinking counts toward
+  `maxTokens`, so theirs is 1000 instead of 200. Inkling 2 Mini gets 1000 too:
+  even at `none` it can reason, and 200 tokens ran out before it said a word.
+- **Mistral's reasoning models stream `content` as typed parts** while they
+  think, and the reply's first words can come as a `text` part. Read content
+  through `contentText` (`chat-content.ts`), never as a plain string.
+- **Tinker ids** come from `tinker/models.json` (docs site). Ids ending in
+  `:serving` (`tinker/serverless.json`) work only on Tinker Serving,
+  the `tinker-serving` backend (same key), which needs its addendum accepted
+  once in the Tinker console. Inkling 2 Mini runs there: its first words came
+  after 1 to 3 s, against 2.5 to 7 s on `tinker`. Nemotron 3.5 Lightning isn't offered
+  there, so it stays on `tinker`.
 
 Model precedence at runtime: the Providers **LM MODEL** picker (persisted in
 localStorage `tsubaki.lm-model`, via `hooks/use-lm-model.ts`) > a persona's

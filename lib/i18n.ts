@@ -185,6 +185,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "providers.jaMarkTitle.prompt":
       "Japanese set through the session instructions — same voice, no language parameter",
     "providers.lmModel": "LM MODEL",
+    "providers.lmModel.count": "{n} MODELS",
     "providers.active": "ACTIVE · {name}",
     "spec.engine": "ENGINE",
     "spec.engine.mock": "MOCK",
@@ -432,6 +433,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "providers.jaMarkTitle.prompt":
       "セッションの指示文で日本語を指定 — 声は同じ、言語パラメータなし",
     "providers.lmModel": "LMモデル",
+    "providers.lmModel.count": "全{n}モデル",
     "providers.active": "使用中 · {name}",
     "prov.note.grok": "デフォルト。フィルターなしの率直な応答スタイル。",
     "prov.note.openai": "総合性能が最も高い。",

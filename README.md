@@ -421,7 +421,7 @@ makers works, and a new pick applies from the next CALL.
 | Leg | Models |
 | --- | --- |
 | STT | AssemblyAI STT 3.7 Agent (default), STT 3.7, Universal 3.6 Pro; Deepgram Flux Multilingual, Flux English |
-| LM | Claude Haiku 5.5 (default), DeepSeek V4.1 Flash, Qwen 3.8 Flash, Gemini 3.5 Flash Lite, Nemotron 3.5 Lightning |
+| LM | Claude Haiku 5.5 (default), DeepSeek V4.1 Flash, Inkling 2 Small, Inkling 2 Mini, Qwen 3.8 27B, Mistral 5 Nano, MiniMax M3.1 Flash (English), Nemotron 3.5 Super VL |
 | TTS | AssemblyAI TTS 1.1 (default in English), Inworld TTS 2 Flash (default in Japanese), Fish Audio S3 Pro, Deepgram Aura 2, Microsoft MAI Voice 2.1 Flash (English) |
 
 - The speech models and their persona voices are in

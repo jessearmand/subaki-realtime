@@ -65,22 +65,27 @@ function pickLeg<M extends VoiceLegModel>(leg: Leg<M>, id: string | undefined, l
   );
 }
 
+function lmModelsFor(lang: Lang): LmModel[] {
+  return GATEWAY_LM_MODELS.filter((m) => m.langs?.includes(lang) ?? true);
+}
+
 /**
  * The models a call runs on. A choice that has left the catalog, or doesn't
  * work in this language, gives way to the default.
  */
 export function resolveGatewayCascade(picks: GatewayPicks, lang: Lang): GatewayCascadeModels {
-  const lm = (id?: string) => GATEWAY_LM_MODELS.find((m) => m.id === id);
+  const lms = lmModelsFor(lang);
+  const lm = (id?: string) => lms.find((m) => m.id === id);
   return {
     stt: pickLeg(CONFIG.stt, picks.stt, lang),
-    lm: lm(picks.lm) ?? lm(CONFIG.lm.default) ?? GATEWAY_LM_MODELS[0],
+    lm: lm(picks.lm) ?? lm(CONFIG.lm.default) ?? lms[0],
     tts: pickLeg(CONFIG.tts, picks.tts, lang),
   };
 }
 
 /** What the picker lists for one leg in this language. */
 export function gatewayLegModels(leg: GatewayLeg, lang: Lang): { id: string; label: string }[] {
-  if (leg === "lm") return GATEWAY_LM_MODELS;
+  if (leg === "lm") return lmModelsFor(lang);
   const models: VoiceLegModel[] = leg === "stt" ? GATEWAY_STT_MODELS : GATEWAY_TTS_MODELS;
   return models.filter((m) => m.langs.includes(lang));
 }

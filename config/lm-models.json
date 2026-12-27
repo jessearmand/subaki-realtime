@@ -1,5 +1,5 @@
 {
-  "note": "LM catalog for the cascade (STT -> LM -> TTS) engine. Change `default` to switch the model every cascade persona uses; add entries to `models` to make more available (no live API list needed). A persona can also pin a model via `lmModelId` in lib/realtime/cascade-agent.ts. `backends[*].envKey` names a fnox/env secret read server-side in app/api/llm/route.ts — values never reach the browser; an empty envKey marks a keyless backend (local server) and no Authorization header is sent. `supportsThinking` sends chat_template_kwargs.enable_thinking:false (reasoning models); leave false for APIs that reject unknown fields (Mistral 422s, and the HF router now rejects it with wrong_api_format). `supportsTools` offers the LM the web_search function when the caller has Firecrawl access; leave it out until the backend is known to take tools. `extraBody` merges backend-specific fields into the upstream request (the tinker backend uses it to send reasoning_effort:none — its hybrid reasoning models would otherwise think before the first spoken token; the reasoning streams on reasoning_content, which the client ignores). A model can carry its own `extraBody`, which wins over the backend's: Mistral 5 can't turn reasoning off, so it runs at reasoning_effort:low, and it takes no temperature but 1. Thinking counts toward `maxTokens`, hence the higher limit there and on Inkling 2 Mini, which can still reason at reasoning_effort:none. HF models pick an inference provider with a `:provider` suffix (e.g. `:fastest`, `:cerebras`). Tinker model ids come from https://tinker-docs.thinkingmachines.ai/tinker/models.json; a `:peft:262144` suffix = 256K context. Ids ending in `:serving` (.../tinker/serverless.json) work only on the `tinker-serving` backend, and other ids only on `tinker`. Tinker Serving needs its addendum accepted once in the Tinker console; it answers much sooner, so prefer it for a model it offers. The `local` backend expects `mise run lm-local` (llama-server, port 8001); its model id must match the server's --alias. Models on the `gateway` backend (Vercel AI Gateway) are offered on the VERCEL CASCADE row, all others on MISTRAL; each row has its own default (config/gateway-cascade.json for the former). See README 'Configuring the cascade LM'.",
+  "note": "LM catalog for the cascade (STT -> LM -> TTS) engine. Change `default` to switch the model every cascade persona uses; add entries to `models` to make more available (no live API list needed). A persona can also pin a model via `lmModelId` in lib/realtime/cascade-agent.ts. `backends[*].envKey` names a fnox/env secret read server-side in app/api/llm/route.ts — values never reach the browser; an empty envKey marks a keyless backend (local server) and no Authorization header is sent. `supportsThinking` sends chat_template_kwargs.enable_thinking:false (reasoning models); leave false for APIs that reject unknown fields (Mistral 422s, and the HF router now rejects it with wrong_api_format). `supportsTools` offers the LM the web_search function when the caller has Firecrawl access; leave it out until the backend is known to take tools. `extraBody` merges backend-specific fields into the upstream request (the tinker backend uses it to send reasoning_effort:none — its hybrid reasoning models would otherwise think before the first spoken token; the reasoning streams on reasoning_content, which the client ignores). A model can carry its own `extraBody`, which wins over the backend's: Mistral 5 can't turn reasoning off, so it runs at reasoning_effort:low, and it takes no temperature but 1. Thinking counts toward `maxTokens`, hence the higher limit there and on Inkling 2 Mini, which can still reason at reasoning_effort:none. HF models pick an inference provider with a `:provider` suffix (e.g. `:fastest`, `:cerebras`). Tinker model ids come from https://tinker-docs.thinkingmachines.ai/tinker/models.json; a `:peft:262144` suffix = 256K context. Ids ending in `:serving` (.../tinker/serverless.json) work only on the `tinker-serving` backend, and other ids only on `tinker`. Tinker Serving needs its addendum accepted once in the Tinker console; it answers much sooner, so prefer it for a model it offers. The `local` backend expects `mise run lm-local` (llama-server, port 8001); its model id must match the server's --alias. On the `gateway` backend, Inkling 2 Small and MiniMax M3.1 Flash reason even at none, so they run at low, and Nemotron 3.5 Super VL runs at low because at none it rarely calls the search tool. `langs` limits a VERCEL CASCADE model to those session languages; leave it out for all. Models on the `gateway` backend (Vercel AI Gateway) are offered on the VERCEL CASCADE row, all others on MISTRAL; each row has its own default (config/gateway-cascade.json for the former). See README 'Configuring the cascade LM'.",
   "default": "gemma-4-31b",
   "backends": {
     "hf": {
@@ -129,28 +129,63 @@
       "maxTokens": 300
     },
     {
-      "id": "gateway-qwen-3-8-flash",
-      "label": "Qwen 3.8 Flash",
+      "id": "gateway-inkling-2-small",
+      "label": "Inkling 2 Small",
       "backend": "gateway",
-      "model": "alibaba/qwen3.8-flash",
+      "model": "thinkingmachines/inkling-2-small",
+      "temperature": 0.7,
+      "maxTokens": 1000,
+      "extraBody": {
+        "reasoning_effort": "low"
+      }
+    },
+    {
+      "id": "gateway-inkling-2-mini",
+      "label": "Inkling 2 Mini",
+      "backend": "gateway",
+      "model": "thinkingmachines/inkling-2-mini",
+      "temperature": 0.7,
+      "maxTokens": 1000
+    },
+    {
+      "id": "gateway-qwen-3-8-27b",
+      "label": "Qwen 3.8 27B",
+      "backend": "gateway",
+      "model": "alibaba/qwen3.8-27b",
       "temperature": 0.7,
       "maxTokens": 300
     },
     {
-      "id": "gateway-gemini-3-5-flash-lite",
-      "label": "Gemini 3.5 Flash Lite",
+      "id": "gateway-mistral-5-nano",
+      "label": "Mistral 5 Nano",
       "backend": "gateway",
-      "model": "google/gemini-3.5-flash-lite",
-      "temperature": 0.7,
-      "maxTokens": 300
+      "model": "mistral/mistral-5-nano",
+      "temperature": 1,
+      "maxTokens": 1000,
+      "extraBody": {
+        "reasoning_effort": "low"
+      }
     },
     {
-      "id": "gateway-nemotron-3-5-lightning",
-      "label": "Nemotron 3.5 Lightning",
+      "id": "gateway-minimax-m3-1-flash",
+      "label": "MiniMax M3.1 Flash",
       "backend": "gateway",
-      "model": "nvidia/nemotron-3.5-lightning",
+      "model": "minimax/minimax-m3.1-flash",
       "temperature": 0.7,
-      "maxTokens": 300
+      "maxTokens": 1000,
+      "langs": ["en"],
+      "extraBody": {
+        "reasoning_effort": "low"
+      }
+    },
+    {
+      "id": "gateway-nemotron-3-5-super-vl",
+      "label": "Nemotron 3.5 Super VL",
+      "backend": "gateway",
+      "model": "nvidia/nemotron-3.5-super-vl",
+      "temperature": 0.7,
+      "maxTokens": 1000,
+      "extraBody": { "reasoning_effort": "low" }
     }
   ]
 }

@@ -42,6 +42,8 @@ export interface LmModel {
   maxTokens: number;
   /** Like the backend's `extraBody`, for this model only; wins over it. */
   extraBody?: Record<string, unknown>;
+  /** Session languages it can hold a conversation in. Absent = all. */
+  langs?: Lang[];
 }
 
 interface LmCatalog {

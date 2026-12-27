@@ -50,6 +50,18 @@ export function isLive(s: CallState): boolean {
   return s !== "idle" && s !== "ended";
 }
 
+/**
+ * Whether the user's turn is held until SEND. That is only so in push-to-talk:
+ * otherwise silence ends the turn too and SEND is just a shortcut, so nothing
+ * should say the turn is held.
+ */
+export function isManualTurn(
+  session: Pick<SessionApi, "canSendTurn" | "sendTurnEnabled">,
+  pushToTalk: boolean,
+): boolean {
+  return pushToTalk && session.canSendTurn && session.sendTurnEnabled;
+}
+
 /** UI string key for the LIVE / ENDED / IDLE label. */
 export function sessionStatusKey(s: CallState): string {
   if (isLive(s)) return "status.live";

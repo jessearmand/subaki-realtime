@@ -8,7 +8,7 @@ import { CallResumeBar } from "./call-resume-bar";
 import { TranscriptDrawer } from "./transcript-drawer";
 import { LangSwitch } from "./lang-switch";
 import { useT } from "./i18n-context";
-import { isLive, type SessionApi } from "@/lib/realtime/types";
+import { isLive, isManualTurn, type SessionApi } from "@/lib/realtime/types";
 import type { Provider, ResolvedPersona, Tool } from "@/lib/data";
 import type { Lang } from "@/lib/lang";
 import type { Tweaks } from "@/hooks/use-tweaks";
@@ -44,7 +44,7 @@ export function CallView({
   onClearResume,
 }: CallViewProps) {
   const t = useT();
-  const { callState, elapsed, canSendTurn, sendTurnEnabled } = session;
+  const { callState, elapsed } = session;
   const [transcriptOpen, setTranscriptOpen] = useState(tweaks.transcript === "drawer");
 
   // Re-open the drawer when the user switches transcript treatment to "drawer".
@@ -53,6 +53,7 @@ export function CallView({
   }, [tweaks.transcript]);
 
   const live = isLive(callState);
+  const manualTurn = isManualTurn(session, tweaks.pushToTalk);
   const mm = String(Math.floor(elapsed / 60)).padStart(2, "0");
   const ss = String(elapsed % 60).padStart(2, "0");
 
@@ -92,15 +93,13 @@ export function CallView({
                 </span>
               )}
             </div>
-            {canSendTurn && sendTurnEnabled && (
-              <div className="tb-call-manual-hint">{t("call.manualHint")}</div>
-            )}
+            {manualTurn && <div className="tb-call-manual-hint">{t("call.manualHint")}</div>}
           </div>
 
           {tweaks.transcript !== "off" && <CallCaption session={session} dark={tweaks.dark} />}
         </div>
 
-        <CallControls session={session} tools={tools} className="tb-controls">
+        <CallControls tweaks={tweaks} session={session} tools={tools} className="tb-controls">
           {tweaks.transcript === "drawer" && (
             <Btn
               small

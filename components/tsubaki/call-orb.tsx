@@ -1,7 +1,7 @@
 import { OrbVisualizer } from "./orb-visualizer";
 import { Bars } from "./bars";
 import { Waveform } from "./waveform";
-import type { SessionApi } from "@/lib/realtime/types";
+import { isManualTurn, type SessionApi } from "@/lib/realtime/types";
 import type { Tweaks } from "@/hooks/use-tweaks";
 
 /** The orb and the slot under it, shared by the desktop and mobile call views. */
@@ -17,7 +17,7 @@ export function CallOrb({
   className?: string;
   barCount?: number;
 }) {
-  const { callState, canSendTurn, sendTurnEnabled } = session;
+  const { callState } = session;
   return (
     <>
       <div className={`tb-orb-fit ${className}`}>
@@ -30,9 +30,9 @@ export function CallOrb({
           getOutputVolume={session.getOutputVolume}
         />
         {/* Manual-turn "hold" ring — a held, slowly-rotating dashed ring that
-            reads differently from auto pulse rings: this engine ends the turn
-            only when the user presses SEND (cascade STT, half-duplex). */}
-        {canSendTurn && sendTurnEnabled && <div className="tb-orb-hold" />}
+            reads differently from auto pulse rings: in push-to-talk the turn
+            ends only when the user presses SEND (cascade engine). */}
+        {isManualTurn(session, tweaks.pushToTalk) && <div className="tb-orb-hold" />}
       </div>
       {/* Bars while listening, the agent's waveform while speaking. The slot
           keeps its height in every state: sizing it to its content re-centred

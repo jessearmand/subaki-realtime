@@ -3,16 +3,19 @@ import { Btn } from "./primitives";
 import { MicGlyph, InterruptGlyph, PhoneHangGlyph, WaveGlyph, SendGlyph } from "./glyphs";
 import { ToolsButton } from "./tools-button";
 import { useT } from "./i18n-context";
-import { isLive, type SessionApi } from "@/lib/realtime/types";
+import { isLive, isManualTurn, type SessionApi } from "@/lib/realtime/types";
 import type { Tool } from "@/lib/data";
+import type { Tweaks } from "@/hooks/use-tweaks";
 
 /** Mute, interrupt, send, call and tools, shared by the desktop and mobile call views. */
 export function CallControls({
+  tweaks,
   session,
   tools,
   className,
   children,
 }: {
+  tweaks: Tweaks;
   session: SessionApi;
   tools: Tool[];
   className: string;
@@ -44,7 +47,7 @@ export function CallControls({
       {canSendTurn && (
         <Btn
           small
-          primed={sendTurnEnabled}
+          primed={isManualTurn(session, tweaks.pushToTalk)}
           onClick={session.sendTurn}
           disabled={!sendTurnEnabled}
           aria-label={t("aria.send")}

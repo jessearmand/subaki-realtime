@@ -6,7 +6,7 @@ import { CallResumeBar } from "./call-resume-bar";
 import { TranscriptSheet } from "./transcript-sheet";
 import { LangSwitch } from "./lang-switch";
 import { useT } from "./i18n-context";
-import { isLive } from "@/lib/realtime/types";
+import { isLive, isManualTurn } from "@/lib/realtime/types";
 import type { CallViewProps } from "./call-view";
 
 /**
@@ -26,7 +26,7 @@ export function MobileCallView({
   onClearResume,
 }: Omit<CallViewProps, "providerModel">) {
   const t = useT();
-  const { callState, canSendTurn, sendTurnEnabled } = session;
+  const { callState, canSendTurn } = session;
   const hasSheet = tweaks.transcript === "drawer";
   return (
     <div className="tb-mobile-call">
@@ -50,8 +50,10 @@ export function MobileCallView({
               {t(`call.state.${callState}`)}
             </div>
             {/* Keeps its line while hidden, so the orb stays put between turns. */}
-            {canSendTurn && (
-              <div className={`tb-call-manual-hint ${sendTurnEnabled ? "" : "tb-hint-off"}`}>
+            {canSendTurn && tweaks.pushToTalk && (
+              <div
+                className={`tb-call-manual-hint ${isManualTurn(session, true) ? "" : "tb-hint-off"}`}
+              >
                 {t("call.manualHintShort")}
               </div>
             )}
@@ -67,6 +69,7 @@ export function MobileCallView({
         </div>
       </div>
       <CallControls
+        tweaks={tweaks}
         session={session}
         tools={tools}
         className={`tb-mobile-controls ${hasSheet ? "tb-mobile-controls-sheet" : ""}`}

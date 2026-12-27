@@ -50,6 +50,12 @@ export function isLive(s: CallState): boolean {
   return s !== "idle" && s !== "ended";
 }
 
+/** UI string key for the LIVE / ENDED / IDLE label. */
+export function sessionStatusKey(s: CallState): string {
+  if (isLive(s)) return "status.live";
+  return s === "ended" ? "status.ended" : "status.idle";
+}
+
 // CallState → ElevenLabs WebGL Orb agentState.
 export function toOrbState(s: CallState): AgentState {
   switch (s) {

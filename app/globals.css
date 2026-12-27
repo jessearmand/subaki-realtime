@@ -1597,125 +1597,14 @@
   color: var(--ink-3);
 }
 
+/* The call view, status strip and transcript sheet are in
+   app/styles/mobile-call.css. */
 /* ── Mobile ───────────────────────────────────────────────────────────── */
 
 .tb-mobile .tb-topbar {
   height: 38px;
   padding: 0 14px;
   font-size: 10px;
-}
-.tb-mobile-status {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 6px 14px;
-  border-bottom: 1px solid var(--hair);
-  font-size: 9px;
-  letter-spacing: 0.1em;
-  color: var(--ink-3);
-}
-.tb-mobile-stage {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  padding: 14px 14px 12px;
-  position: relative;
-}
-.tb-mobile-stage-top {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 6px;
-  flex: 0 0 auto;
-}
-.tb-mobile-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: grid;
-  grid-template-rows: 1fr 1fr;
-}
-.tb-mobile-orb-area {
-  padding: 8px 0;
-  gap: 8px;
-}
-.tb-mobile-orb-fit {
-  width: min(100cqh - 56px, 100cqw - 24px, 220px);
-  height: min(100cqh - 56px, 100cqw - 24px, 220px);
-}
-.tb-mobile-caption-area {
-  padding-top: 6px;
-}
-.tb-mobile-caption-area .tb-scroll-area {
-  padding: 8px 8px;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-}
-.tb-mobile-caption {
-  font-family: var(--tb-serif);
-  font-style: italic;
-  font-size: 17px;
-  color: var(--ink);
-  text-align: center;
-  padding: 0 4px;
-  text-wrap: pretty;
-  margin: 0;
-}
-.tb-mobile-state {
-  font-size: 10px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.tb-mobile-controls {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  padding: 14px 14px;
-  border-top: 1px solid var(--line);
-  background: var(--paper);
-}
-.tb-mobile-sheet {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: var(--paper);
-  border-top: 1px solid var(--line);
-  transform: translateY(calc(100% - 32px));
-  transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.3, 1);
-  z-index: 5;
-  max-height: 70%;
-  display: flex;
-  flex-direction: column;
-}
-.tb-mobile-sheet.open {
-  transform: translateY(0);
-}
-.tb-mobile-sheet-handle {
-  text-align: center;
-  font-size: 9px;
-  letter-spacing: 0.16em;
-  color: var(--ink-3);
-  padding: 8px;
-  border-bottom: 1px solid var(--hair);
-  cursor: pointer;
-}
-.tb-mobile-sheet-scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.tb-mobile-sheet-scroll .tb-scroll-area {
-  padding: 0;
-}
-.tb-mobile-sheet-body {
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
 }
 
 .tb-mobile .tb-persona-card {
@@ -1750,15 +1639,6 @@
    through the drawer, so nothing is fixed to the bottom edge. */
 .tb-mobile .tb-shell {
   grid-template-columns: 1fr;
-}
-.tb-mobile .tb-call {
-  grid-template-columns: 1fr;
-}
-.tb-mobile .tb-transcript {
-  display: none;
-}
-.tb-mobile .tb-call-stage {
-  padding: 16px 14px 16px;
 }
 .tb-mobile .tb-page-hd {
   padding: 18px 16px 14px;

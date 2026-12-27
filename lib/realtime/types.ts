@@ -12,6 +12,10 @@ export interface SessionTurn {
   who: "agent" | "user";
   text: string;
   live?: boolean;
+  /** From the earlier call this one continues, so it has no time in this call. */
+  prior?: boolean;
+  /** Seconds into the call when the turn appeared. Set by useCallClock, not by engines. */
+  at?: number;
 }
 
 // The unified surface every provider exposes to the UI. The UI never talks to a

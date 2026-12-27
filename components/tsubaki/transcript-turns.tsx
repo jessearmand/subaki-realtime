@@ -1,3 +1,4 @@
+import { formatDuration } from "./conversation-format";
 import { useT } from "./i18n-context";
 import type { CallState, SessionTurn } from "@/lib/realtime/types";
 
@@ -14,13 +15,13 @@ export function TranscriptTurns({
   const t = useT();
   return (
     <>
-      {turns.map((turn, i) => (
+      {turns.map((turn) => (
         <div key={turn.id} className={`tb-turn tb-turn-${turn.who}`}>
           <div className="tb-turn-hd">
             <span className="tb-turn-who">
               {turn.who === "user" ? t("transcript.you") : personaName}
             </span>
-            <span className="tb-turn-t">00:{String(i * 7).padStart(2, "0")}</span>
+            {turn.at !== undefined && <span className="tb-turn-t">{formatDuration(turn.at)}</span>}
           </div>
           <div className="tb-turn-text">{turn.text}</div>
         </div>

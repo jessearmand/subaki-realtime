@@ -294,7 +294,7 @@ there is one, and **Firecrawl** where there isn't:
 | Row | Web search |
 | --- | --- |
 | XAI, GOOGLE, OPENAI LIVE | built in (`web_search`, `googleSearch`, hosted `web_search`) |
-| OPENAI, ELEVENLABS, VERCEL, MISTRAL | Firecrawl |
+| OPENAI, ELEVENLABS, VERCEL, VERCEL CASCADE, MISTRAL | Firecrawl |
 | KYUTAI | none: PersonaPlex takes no tools |
 
 Give Firecrawl access in one of two ways; without either, those rows run
@@ -396,22 +396,40 @@ with the built-in `googleSearch` tool. Sessions are capped by Google at ~10 min
 of connection (15 min audio) — fine for a console call; session resumption is
 not wired.
 
-## Wiring the Vercel AI Gateway provider
+## Wiring the Vercel AI Gateway providers
 
-The **VERCEL** row calls an ElevenLabs speech-to-speech model through
-[Vercel AI Gateway](https://vercel.com/docs/ai-gateway). `POST /api/gateway/token`
-mints a single-use token bound to the model, and the browser opens the gateway's
-realtime WebSocket with it (PCM16 @ 24 kHz both ways). It speaks both languages
-and searches the web through Firecrawl.
+Two rows run on [Vercel AI Gateway](https://vercel.com/docs/ai-gateway), on one
+key: `AI_GATEWAY_API_KEY` in **fnox**, or Settings → PROVIDER KEYS → AI GATEWAY.
+The gateway has a different API for each kind of model, so each way of holding a
+call has its own row. Both speak English and Japanese, and search the web
+through Firecrawl. Audio models from Google, ElevenLabs, xAI, Mistral and OpenAI
+are left out, because those have rows of their own.
 
-Give it an AI Gateway key: `AI_GATEWAY_API_KEY` in **fnox**, or
-Settings → PROVIDER KEYS → AI GATEWAY. The model id is `gateway.model` in
-`config/realtime-models.json`; the voice of each persona is in
+### VERCEL: speech-to-speech
+
+One model, Meta's `meta/muse-realtime-voice-1.0`, hears and speaks.
+`POST /api/gateway/token` mints a single-use token, and the browser opens the
+gateway's realtime WebSocket with it (PCM16 @ 24 kHz both ways). The model id is
+`gateway.model` in `config/realtime-models.json`; the voices are in
 `lib/realtime/gateway-agent.ts`.
 
-- **Voices** are the model's built-in ones. The gateway uses Vercel's ElevenLabs
-  account, which can't open most of the voices cast for the ELEVENLABS row.
-- **A call ends after 10 minutes**, the model's session limit.
+### VERCEL CASCADE: STT → LM → TTS
+
+Three models in a chain, each picked under the row in Providers. Any mix of
+makers works, and a new pick applies from the next CALL.
+
+| Leg | Models |
+| --- | --- |
+| STT | AssemblyAI STT 3.7 Agent (default), STT 3.7, Universal 3.6 Pro; Deepgram Flux Multilingual, Flux English |
+| LM | Claude Haiku 5.5 (default), DeepSeek V4.1 Flash, Qwen 3.8 Flash, Gemini 3.5 Flash Lite, Nemotron 3.5 Lightning |
+| TTS | AssemblyAI TTS 1.1 (default in English), Inworld TTS 2 Flash (default in Japanese), Fish Audio S3 Pro, Deepgram Aura 2, Microsoft MAI Voice 2.1 Flash (English) |
+
+- The speech models and their persona voices are in
+  `config/gateway-cascade.json`, the language models in `config/lm-models.json`
+  (`"backend": "gateway"`). A model that can't work in the session language isn't
+  offered in it.
+- The transcriber decides when you have finished speaking. PUSH-TO-TALK and
+  INTERRUPTIONS in Settings work on this row.
 
 ## Wiring the local KYUTAI provider (full-duplex, on-device)
 

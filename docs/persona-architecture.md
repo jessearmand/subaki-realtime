@@ -75,7 +75,8 @@ Each real provider owns a configuration module that translates the catalog into 
 - xAI: [`lib/realtime/xai-agent.ts`](../lib/realtime/xai-agent.ts)
 - Gemini: [`lib/realtime/gemini-agent.ts`](../lib/realtime/gemini-agent.ts)
 - Cascade: [`lib/realtime/cascade-agent.ts`](../lib/realtime/cascade-agent.ts)
-- Vercel AI Gateway: [`lib/realtime/gateway-agent.ts`](../lib/realtime/gateway-agent.ts)
+- Vercel AI Gateway: [`lib/realtime/gateway-agent.ts`](../lib/realtime/gateway-agent.ts) (Muse) and
+  [`config/gateway-cascade.json`](../config/gateway-cascade.json) (cascade voices; the prompt is the Cascade one)
   — casting only; the prompts are xAI's.
 - PersonaPlex (local MLX):
   [`lib/realtime/personaplex-personas.ts`](../lib/realtime/personaplex-personas.ts)
@@ -261,7 +262,8 @@ The session language (EN / 日本語) is one switch that every engine honours at
 | Level | Engines | How Japanese is set |
 | --- | --- | --- |
 | `agent` | ElevenLabs | A dedicated JA platform agent per persona (`tsubaki-<id>-ja`): JA prompt and a cast native-speaker voice. Routed by agent ID in `elevenlabs-agent.ts`. |
-| `prompt` | xAI, OpenAI, Gemini, Vercel AI Gateway | No session language parameter exists. `lib/realtime/japanese.ts` appends a language rule to the English persona prompt and swaps the opening direction for the persona's Japanese greeting (`Persona.ja.greet`). Same voice. OpenAI additionally sets its transcription hint to `ja`. |
+| `voice` | OpenAI Live, both Vercel AI Gateway rows | Through the instructions, as with `prompt`, but spoken by a native voice cast per persona and language where the model has one. |
+| `prompt` | xAI, OpenAI, Gemini | No session language parameter exists. `lib/realtime/japanese.ts` appends a language rule to the English persona prompt and swaps the opening direction for the persona's Japanese greeting (`Persona.ja.greet`). Same voice. OpenAI additionally sets its transcription hint to `ja`. |
 | none | Mistral cascade, Kyutai | No Japanese path (Voxtral TTS has no Japanese; PersonaPlex is English-only). |
 
 Routing lives in `hooks/use-session-routing.ts`: Japanese on a transport with no path fails over

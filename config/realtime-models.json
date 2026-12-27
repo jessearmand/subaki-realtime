@@ -18,6 +18,6 @@
     "model": "gemini-4-live"
   },
   "gateway": {
-    "model": "elevenlabs/eleven-realtime-v1-mini"
+    "model": "meta/muse-realtime-voice-1.0"
   }
 }

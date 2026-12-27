@@ -19,7 +19,9 @@ import { useOpenaiSession } from "./use-openai-session";
 import { useOpenaiLiveSession } from "./use-openai-live-session";
 import { useGeminiSession } from "./use-gemini-session";
 import { useCascadeSession } from "./use-cascade-session";
+import { useGatewayCascade } from "./use-gateway-cascade";
 import { useGatewaySession } from "./use-gateway-session";
+import type { GatewayPicks } from "./gateway-cascade-config";
 import { useMoshiSession } from "./use-moshi-session";
 
 const SCRIPT_TURNS: SessionTurn[] = TRANSCRIPT_SCRIPT.map((t, i) => ({
@@ -60,7 +62,8 @@ function mockCaption(state: CallState): string {
  *   - "openai" → real gpt-realtime voice via WebRTC (useOpenaiSession)
  *   - "openai-live" → GPT-Live via WebRTC, session made server-side (useOpenaiLiveSession)
  *   - "gemini" → real Gemini Live voice via a direct WebSocket (useGeminiSession)
- *   - "gateway" → an ElevenLabs realtime model via Vercel AI Gateway (useGatewaySession)
+ *   - "gateway" → Meta's Muse via Vercel AI Gateway (useGatewaySession)
+ *   - "gateway-cascade" → STT → LM → TTS, each via the gateway (useGatewayCascade)
  *   - "moshi" → full-duplex PersonaPlex on the LOCAL MLX server (useMoshiSession)
  * All expose the same `SessionApi` so the UI is provider-agnostic.
  *
@@ -76,6 +79,7 @@ export function useRealtimeSession({
   persona,
   lang = "en",
   lmModelId,
+  gatewayPicks,
   voiceBargeIn,
   pushToTalk,
   resume = null,
@@ -93,9 +97,11 @@ export function useRealtimeSession({
   lang?: Lang;
   /** Cascade-only: overrides the catalog default LM model (from the Providers picker). */
   lmModelId?: string;
-  /** OpenAI-only: let user speech interrupt the agent (settings INTERRUPTIONS toggle). */
+  /** VERCEL CASCADE only: the picked models. Read when a call starts. */
+  gatewayPicks: GatewayPicks;
+  /** OpenAI and VERCEL CASCADE: let user speech interrupt the agent (settings INTERRUPTIONS toggle). */
   voiceBargeIn?: boolean;
-  /** Cascade-only: only the Send button ends a turn (settings PUSH-TO-TALK toggle). */
+  /** Both cascades: only the Send button ends a turn (settings PUSH-TO-TALK toggle). */
   pushToTalk?: boolean;
   /**
    * ElevenLabs and OPENAI LIVE: an earlier call to continue. While idle its
@@ -195,6 +201,13 @@ export function useRealtimeSession({
     webSearch,
   );
   const gateway = useGatewaySession(engine === "gateway", persona, lang, webSearch);
+  const gatewayCascade = useGatewayCascade(engine === "gateway-cascade", persona, {
+    lang,
+    picks: gatewayPicks,
+    voiceBargeIn: voiceBargeIn ?? false,
+    pushToTalk: pushToTalk ?? false,
+    webSearch,
+  });
   const moshi = useMoshiSession(engine === "moshi", persona);
   // Whichever custom engine is active owns the session; null ⇒ ElevenLabs/mock.
   const custom =
@@ -210,9 +223,11 @@ export function useRealtimeSession({
               ? cascade
               : engine === "gateway"
                 ? gateway
-                : engine === "moshi"
-                  ? moshi
-                  : null;
+                : engine === "gateway-cascade"
+                  ? gatewayCascade
+                  : engine === "moshi"
+                    ? moshi
+                    : null;
 
   // The active call state comes from whichever engine owns the session.
   const activeCallState: CallState = custom ? custom.callState : callState;
@@ -444,12 +459,13 @@ export function useRealtimeSession({
 
   const toggleMute = useCallback(() => setMuted((m) => !m), []);
 
-  // Manual end-of-turn — only the half-duplex cascade STT exposes one.
-  const canSendTurn = engine === "cascade";
-  const sendTurnEnabled = canSendTurn && cascade.sendTurnEnabled;
-  const sendTurn = useCallback(() => {
-    if (engine === "cascade") cascade.sendTurn();
-  }, [engine, cascade]);
+  // Manual end-of-turn — only the cascades have one.
+  let sendable: Pick<SessionApi, "sendTurn" | "sendTurnEnabled"> | null = null;
+  if (engine === "cascade") sendable = cascade;
+  else if (engine === "gateway-cascade") sendable = gatewayCascade;
+  const canSendTurn = !!sendable;
+  const sendTurnEnabled = sendable?.sendTurnEnabled ?? false;
+  const sendTurn = useCallback(() => sendable?.sendTurn(), [sendable]);
 
   // ── Volumes for the orb ───────────────────────────────────────────────────
   const getInputVolume = useCallback(() => {

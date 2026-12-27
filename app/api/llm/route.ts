@@ -22,6 +22,7 @@ import { requireUser } from "@/lib/auth/require-user";
 import { missingEnvKeyMessage, resolveEnvKey } from "@/lib/keys/resolve";
 import { formatResults, searchAccess, searchWeb } from "@/lib/firecrawl/search";
 import { SEARCH_CHAT_TOOL, streamSearchTurn, type ChatMessage } from "@/lib/realtime/chat-search";
+import type { Lang } from "@/lib/lang";
 import { DEFAULT_LM_MODEL, lmExtraBody, resolveLmBackend } from "@/lib/realtime/lm-config";
 
 export const runtime = "nodejs";
@@ -37,6 +38,8 @@ interface LlmRequest {
   enableThinking?: boolean;
   /** The search.web tool is on. */
   webSearch?: boolean;
+  /** Session language, for the web search. English unless "ja". */
+  lang?: string;
 }
 
 export async function POST(req: Request): Promise<Response> {
@@ -98,6 +101,7 @@ export async function POST(req: Request): Promise<Response> {
 
   const access = body.webSearch === true && backend.supportsTools ? await searchAccess(user) : null;
   const tools = [SEARCH_CHAT_TOOL];
+  const lang: Lang = body.lang === "ja" ? "ja" : "en";
 
   let upstream: Response;
   let searching = !!access;
@@ -133,7 +137,7 @@ export async function POST(req: Request): Promise<Response> {
       ? streamSearchTurn({
           first: upstream.body,
           messages: body.messages,
-          search: async (query) => formatResults(await searchWeb(access, query, "en", req.signal)),
+          search: async (query) => formatResults(await searchWeb(access, query, lang, req.signal)),
           followUp: async (messages: ChatMessage[]) => {
             // The tools stay listed, since the messages now refer to one.
             const res = await ask({ messages, tools, tool_choice: "none" });

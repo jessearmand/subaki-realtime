@@ -1,0 +1,180 @@
+{
+  "note": "Model catalog for the VERCEL CASCADE row: speech-to-text and text-to-speech models on Vercel AI Gateway. The row's language models are the `gateway` backend's entries in lm-models.json; `lm.default` names one. Audio models from Google, ElevenLabs, xAI, Mistral and OpenAI are left out on purpose, since those makers have rows of their own. Ids come from GET https://ai-gateway.vercel.sh/v1/models. `langs` lists the session languages a model works in; the picker offers only those, and `default` is per language. An STT model must stream, send partial transcripts and end turns by itself: deepgram/nova-3 sends no partials, and microsoft/mai-transcribe-2-streaming sends its only final transcript when the stream closes. `languageHint` sends Deepgram the session language. `voices` casts the personas per language. `sendLanguage` marks TTS models that need the language; the others take it from the text or the voice, and warn when it is sent. Fish voices are limited to those published by Fish Audio itself, because many others on its site copy real people or characters. Not yet auditioned: recast by ear.",
+  "stt": {
+    "default": {
+      "en": "assemblyai/stt-3.7-realtime-agent",
+      "ja": "assemblyai/stt-3.7-realtime-agent"
+    },
+    "models": [
+      {
+        "id": "assemblyai/stt-3.7-realtime-agent",
+        "label": "AssemblyAI STT 3.7 Agent",
+        "langs": ["en", "ja"]
+      },
+      {
+        "id": "assemblyai/stt-3.7-realtime",
+        "label": "AssemblyAI STT 3.7",
+        "langs": ["en", "ja"]
+      },
+      {
+        "id": "assemblyai/universal-3.6-pro-realtime",
+        "label": "AssemblyAI Universal 3.6 Pro",
+        "langs": ["en", "ja"]
+      },
+      {
+        "id": "deepgram/flux-general-multi",
+        "label": "Deepgram Flux Multilingual",
+        "langs": ["en", "ja"],
+        "languageHint": true
+      },
+      {
+        "id": "deepgram/flux-general-en",
+        "label": "Deepgram Flux English",
+        "langs": ["en"]
+      }
+    ]
+  },
+  "lm": { "default": "gateway-claude-haiku-5-5" },
+  "tts": {
+    "default": {
+      "en": "assemblyai/tts-1.1",
+      "ja": "inworld/inworld-tts-2-flash"
+    },
+    "models": [
+      {
+        "id": "assemblyai/tts-1.1",
+        "label": "AssemblyAI TTS 1.1",
+        "langs": ["en", "ja"],
+        "voices": {
+          "en": {
+            "aria": "aai-darla",
+            "onyx": "aai-montgomery",
+            "sage": "aai-wallace",
+            "nova": "aai-selena",
+            "echo": "aai-lawanda",
+            "cipher": "aai-irwin",
+            "vesper": "aai-nancy"
+          },
+          "ja": {
+            "aria": "aai-kanon",
+            "onyx": "aai-montgomery",
+            "sage": "aai-wallace",
+            "nova": "aai-kanon",
+            "echo": "aai-kanon",
+            "cipher": "aai-irwin",
+            "vesper": "aai-kanon"
+          }
+        }
+      },
+      {
+        "id": "fish-audio/s3-pro",
+        "label": "Fish Audio S3 Pro",
+        "langs": ["en", "ja"],
+        "voices": {
+          "en": {
+            "aria": "e3cd384158934cc9a01029cd7d278634",
+            "onyx": "bf322df2096a46f18c579d0baa36f41d",
+            "sage": "536d3a5e000945adb7038665781a4aca",
+            "nova": "9a9cf47702da476aa4629e2506d4a857",
+            "echo": "933563129e564b19a115bedd57b7406a",
+            "cipher": "79d0bd3e4e5444b18f7b6d89b5927bf1",
+            "vesper": "b347db033a6549378b48d00acb0d06cd"
+          },
+          "ja": {
+            "aria": "5da7f24e9e274f91b2b677669c818ce9",
+            "onyx": "59a78821a8924989b70d2a63d588e8eb",
+            "sage": "297a6fd278df47c3b9da9bfdf55ac89a",
+            "nova": "97eda32449cf443bbc4b8782853ca554",
+            "echo": "35c8e5ae5239435f8d9c26c86802b86d",
+            "cipher": "d738c70d206149e69f8e3b6fc8af9d96",
+            "vesper": "b2d9d8db057042688a5e318b8f405bc2"
+          }
+        },
+        "voiceNames": {
+          "e3cd384158934cc9a01029cd7d278634": "Laura",
+          "bf322df2096a46f18c579d0baa36f41d": "Adrian",
+          "536d3a5e000945adb7038665781a4aca": "Ethan",
+          "9a9cf47702da476aa4629e2506d4a857": "Hannah",
+          "933563129e564b19a115bedd57b7406a": "Sarah",
+          "79d0bd3e4e5444b18f7b6d89b5927bf1": "Jordan",
+          "b347db033a6549378b48d00acb0d06cd": "Selene",
+          "5da7f24e9e274f91b2b677669c818ce9": "Shiori",
+          "59a78821a8924989b70d2a63d588e8eb": "Makoto",
+          "297a6fd278df47c3b9da9bfdf55ac89a": "Satoru",
+          "97eda32449cf443bbc4b8782853ca554": "Akari",
+          "35c8e5ae5239435f8d9c26c86802b86d": "Misaki",
+          "d738c70d206149e69f8e3b6fc8af9d96": "Jin",
+          "b2d9d8db057042688a5e318b8f405bc2": "Kyoko"
+        }
+      },
+      {
+        "id": "inworld/inworld-tts-2-flash",
+        "label": "Inworld TTS 2 Flash",
+        "langs": ["en", "ja"],
+        "sendLanguage": true,
+        "voices": {
+          "en": {
+            "aria": "Sarah",
+            "onyx": "Theodore",
+            "sage": "Craig",
+            "nova": "Ashley",
+            "echo": "Olivia",
+            "cipher": "Hades",
+            "vesper": "Elizabeth"
+          },
+          "ja": {
+            "aria": "Asuka",
+            "onyx": "Satoshi",
+            "sage": "Haruto",
+            "nova": "Hina",
+            "echo": "Asuka",
+            "cipher": "Satoshi",
+            "vesper": "Asuka"
+          }
+        }
+      },
+      {
+        "id": "deepgram/aura-2",
+        "label": "Deepgram Aura 2",
+        "langs": ["en", "ja"],
+        "sendLanguage": true,
+        "voices": {
+          "en": {
+            "aria": "vesta",
+            "onyx": "zeus",
+            "sage": "orion",
+            "nova": "andromeda",
+            "echo": "luna",
+            "cipher": "pluto",
+            "vesper": "pandora"
+          },
+          "ja": {
+            "aria": "izanami",
+            "onyx": "fujin",
+            "sage": "ebisu",
+            "nova": "uzume",
+            "echo": "ama",
+            "cipher": "fujin",
+            "vesper": "izanami"
+          }
+        }
+      },
+      {
+        "id": "microsoft/mai-voice-2.1-flash",
+        "label": "Microsoft MAI Voice 2.1 Flash",
+        "langs": ["en"],
+        "voices": {
+          "en": {
+            "aria": "en-US-Harper",
+            "onyx": "en-US-Grant",
+            "sage": "en-US-Ethan",
+            "nova": "en-US-Olivia",
+            "echo": "en-US-Iris",
+            "cipher": "en-GB-Harry",
+            "vesper": "en-GB-Emily"
+          }
+        }
+      }
+    ]
+  }
+}

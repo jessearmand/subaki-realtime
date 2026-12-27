@@ -55,6 +55,9 @@ const CONFIG = catalog as unknown as LmCatalog;
 export const LM_BACKENDS: Record<string, LmBackendConfig> = CONFIG.backends;
 export const LM_MODELS: LmModel[] = CONFIG.models;
 
+/** The Vercel AI Gateway backend, whose models belong to the VERCEL CASCADE row. */
+const GATEWAY_LM_BACKEND = "gateway";
+
 /** Look up a backend by id (undefined if not in the catalog). */
 export function resolveLmBackend(id: string): LmBackendConfig | undefined {
   return LM_BACKENDS[id];
@@ -80,11 +83,16 @@ export function resolveLmModel(id?: string): LmModel {
 /** The catalog default — the model every cascade persona uses unless it pins one. */
 export const DEFAULT_LM_MODEL: LmModel = resolveLmModel(CONFIG.default);
 
-/** Selectable LM models for a provider's engine. Only the cascade engine draws
- *  from the catalog; every other engine is a single fixed realtime model (so the
- *  Providers view shows no model picker for them). */
+/** Selectable LM models for a provider's engine. Only the two cascades draw from
+ *  the catalog: VERCEL CASCADE offers what the gateway serves, MISTRAL the rest.
+ *  Every other engine is a single fixed realtime model (so the Providers view
+ *  shows no model picker for them). */
 export function lmModelsForEngine(engine?: string): LmModel[] {
-  return engine === "cascade" ? LM_MODELS : [];
+  if (engine === "cascade") return LM_MODELS.filter((m) => m.backend !== GATEWAY_LM_BACKEND);
+  if (engine === "gateway-cascade") {
+    return LM_MODELS.filter((m) => m.backend === GATEWAY_LM_BACKEND);
+  }
+  return [];
 }
 
 /** MODEL label for a provider wherever the UI shows one (sidebar, call header,
@@ -94,12 +102,14 @@ export function lmModelsForEngine(engine?: string): LmModel[] {
  *  Every other engine has a single fixed model. */
 export function providerModelLabel(
   provider: { engine?: string; model: string },
+  /** The LM picked on this provider's row. */
   lmModelId: string | undefined,
   lang: Lang,
 ): string {
   switch (provider.engine) {
     case "cascade":
-      return `cascade · ${resolveLmModel(lmModelId).id}`;
+    case "gateway-cascade":
+      return `cascade · ${resolveLmModel(lmModelId).id.replace(/^gateway-/, "")}`;
     case "elevenlabs":
       return `agents · ${ELEVENLABS_TTS_MODEL[lang]}`;
     default:

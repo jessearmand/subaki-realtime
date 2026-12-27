@@ -2,35 +2,39 @@
 
 // Realtime voice through the Vercel AI Gateway, over a direct browser→gateway
 // WebSocket. A single-use token comes from /api/gateway/token; the events are
-// the gateway's normalized ones (gateway-protocol.ts); the model is an
-// ElevenLabs speech-to-speech model (config/realtime-models.json).
+// the gateway's normalized ones (gateway-protocol.ts); the model is Meta's Muse
+// (config/realtime-models.json).
 //
-// Three things differ from the xAI engine this resembles:
-//   - The gateway says nothing until the client has sent its first event, so
-//     the session is configured on `open`, not on `session-created`.
-//   - The start of a reply arrives at about the pace it plays, so playback
-//     needs the jitter buffer of ScheduledPlaybackQueue.
-//   - The model answers a tool result by itself: no `response-create` after it.
+// What differs from the xAI engine this resembles:
+//   - The first event must be the `session-update`, and Muse closes the session
+//     on a second one. So language and web search are fixed when a call starts.
+//   - There are no conversation items to create. `context-append` tells the
+//     model something, and `response-create` makes it speak.
+//   - Muse takes no tools. It delegates a question to the client without saying
+//     what to look up, so the visitor's own words are the search query.
+//   - Replies arrive at the pace they play, so playback needs the jitter buffer
+//     of ScheduledPlaybackQueue, and the model knows how much was heard.
 //
 // Same surface as the other engine hooks. Called unconditionally (rules of
 // hooks); inert until start().
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { apiFetch, requestFailureCaption } from "@/lib/auth/api-fetch";
 import type { Persona } from "@/lib/data";
 import { runWebSearch } from "@/lib/firecrawl/client";
-import { SEARCH_UNAVAILABLE, WEB_SEARCH_TOOL_NAME } from "@/lib/firecrawl/config";
 import type { Lang } from "@/lib/lang";
 import { gatewaySessionConfig, resolveGatewayAgent } from "./gateway-agent";
+import { openGatewayMic } from "./gateway-mic";
 import {
   GATEWAY_SAMPLE_RATE,
+  gatewayErrorMessage,
   gatewayProtocols,
   gatewayRealtimeUrl,
   parseGatewayEvent,
-  withoutDeliveryTags,
+  splitContext,
   type GatewayServerEvent,
 } from "./gateway-protocol";
-import { createMicCapture, micFailureCaption, type MicCapture } from "./mic-capture";
+import { mintGatewayToken, tokenFailureCaption } from "./gateway-token";
+import { micFailureCaption } from "./mic-capture";
 import { ScheduledPlaybackQueue } from "./scheduled-playback";
 import { readAnalyserBands, type ReadBands } from "./spectrum";
 import type { CallState, SessionTurn } from "./types";
@@ -41,7 +45,6 @@ import {
   float32ToPcm16Base64,
 } from "./xai-audio";
 
-const CHUNK_SAMPLES = GATEWAY_SAMPLE_RATE / 10; // 100 ms
 const VOL_GAIN = 3.5;
 /** A session the gateway hasn't confirmed by now isn't coming. */
 const CONNECT_TIMEOUT_MS = 20_000;
@@ -67,11 +70,8 @@ interface Call {
   /** Mic audio from before the session is confirmed. */
   early: EarlyAudioBuffer;
   ready: boolean;
-  /** The opening line is over (or was cut off), and web search is on offer. */
-  greeted: boolean;
   ws?: WebSocket;
-  stream?: MediaStream;
-  capture?: MicCapture;
+  closeMic?: (() => void) | null;
   connectTimer?: ReturnType<typeof setTimeout>;
   interruptTimer?: ReturnType<typeof setTimeout>;
   /** The newest reply, and whether the model is still producing it. */
@@ -79,24 +79,15 @@ interface Call {
   generating: boolean;
   /** The reply cut off last: what is still in flight of it must not play. */
   cutReply?: string;
-  agentTurn?: { id: string; raw: string };
-}
-
-/** The token route answered, with a reason worth showing. */
-class TokenError extends Error {}
-
-async function mintToken(): Promise<string> {
-  const res = await apiFetch("/api/gateway/token", { method: "POST" });
-  const data = (await res.json()) as { token?: string; error?: string };
-  if (!res.ok || !data.token) throw new TokenError(data.error ?? "token error");
-  return data.token;
+  agentTurn?: { id: string; text: string };
+  /** What the visitor said last: the query, if the model delegates a search. */
+  lastUserText: string;
 }
 
 function release(call: Call): void {
   clearTimeout(call.connectTimer);
   clearTimeout(call.interruptTimer);
-  call.capture?.stop();
-  call.stream?.getTracks().forEach((track) => track.stop());
+  call.closeMic?.();
   call.playback.stop();
   call.ws?.close();
   void call.ctx.close();
@@ -106,17 +97,21 @@ function send(call: Call, event: object): void {
   if (call.ws?.readyState === WebSocket.OPEN) call.ws.send(JSON.stringify(event));
 }
 
-/** Stop the reply, and tell the model how much of it was heard. */
+/** Tell the model something the visitor doesn't hear, and have it speak. */
+function prompt(call: Call, content: string, delegationId: string | null = null): void {
+  const parts = splitContext(content);
+  const last = parts.pop();
+  for (const part of parts) {
+    send(call, { type: "context-append", content: part, delegationId: null });
+  }
+  // A delegation takes one answer, so only the last part is sent as that.
+  send(call, { type: "context-append", content: last, delegationId });
+  send(call, { type: "response-create" });
+}
+
 function cutReply(call: Call): void {
   call.cutReply = call.reply;
-  for (const { item, heardMs } of call.playback.stop()) {
-    send(call, {
-      type: "conversation-item-truncate",
-      itemId: item,
-      contentIndex: 0,
-      audioEndMs: heardMs,
-    });
-  }
+  call.playback.stop();
 }
 
 export function useGatewaySession(
@@ -166,12 +161,10 @@ export function useGatewaySession(
   }, []);
 
   const pushAgentDelta = useCallback((call: Call, delta: string) => {
-    const turn = call.agentTurn ?? { id: `g${turnSeqRef.current++}`, raw: "" };
-    turn.raw += delta;
+    const turn = call.agentTurn ?? { id: `g${turnSeqRef.current++}`, text: "" };
+    turn.text += delta;
     call.agentTurn = turn;
-    const { id } = turn;
-    const text = withoutDeliveryTags(turn.raw);
-    if (!text) return;
+    const { id, text } = turn;
     setCaption(text);
     setTurns((prev) =>
       prev.some((t) => t.id === id)
@@ -180,9 +173,10 @@ export function useGatewaySession(
     );
   }, []);
 
-  const pushUser = useCallback((transcript: string) => {
+  const pushUser = useCallback((call: Call, transcript: string) => {
     const text = transcript.trim();
     if (!text) return;
+    call.lastUserText = text;
     const id = `g${turnSeqRef.current++}`;
     setTurns((prev) => [...prev, { id, who: "user", text }]);
     setCaption(text);
@@ -199,8 +193,8 @@ export function useGatewaySession(
       playback: new ScheduledPlaybackQueue(ctx),
       early: new EarlyAudioBuffer(),
       ready: false,
-      greeted: false,
       generating: false,
+      lastUserText: "",
     };
     callRef.current = call;
     // True once this call was hung up, failed, or replaced by a newer start().
@@ -214,70 +208,33 @@ export function useGatewaySession(
     setCaption("establishing session…");
     call.connectTimer = setTimeout(() => fail("— connection error —"), CONNECT_TIMEOUT_MS);
 
-    // The mic opens alongside the connection, so the first words aren't lost.
-    const openMic = async () => {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      });
-      if (over()) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
-      call.stream = stream;
-      if (ctx.state === "suspended") await ctx.resume();
-      const capture = await createMicCapture(ctx, stream, CHUNK_SAMPLES, (chunk) => {
-        const muted = mutedRef.current;
-        inputRmsRef.current = muted ? 0 : calculateRms(chunk);
-        // Muted is silence, not a stopped stream: the model needs to hear the
-        // pause that ends a turn, and the gateway closes a session gone quiet.
-        const audio = float32ToPcm16Base64(muted ? new Float32Array(chunk.length) : chunk);
-        if (call.ready) send(call, { type: "input-audio-append", audio });
-        else call.early.push(audio);
-      });
-      if (over()) capture.stop();
-      else call.capture = capture;
+    const onMicChunk = (chunk: Float32Array) => {
+      const muted = mutedRef.current;
+      inputRmsRef.current = muted ? 0 : calculateRms(chunk);
+      // Muted is silence, not a stopped stream: the model needs to hear the
+      // pause that ends a turn, and it closes a session gone quiet.
+      const audio = float32ToPcm16Base64(muted ? new Float32Array(chunk.length) : chunk);
+      if (call.ready) send(call, { type: "input-audio-append", audio });
+      else call.early.push(audio);
     };
 
-    const configure = (webSearch: boolean) =>
-      send(call, { type: "session-update", config: gatewaySessionConfig(agent, webSearch) });
-
-    const greet = () => {
-      send(call, {
-        type: "conversation-item-create",
-        item: { type: "text-message", role: "user", text: agent.firstMessage },
-      });
-      send(call, { type: "response-create" });
-    };
-
-    const answerToolCall = async ({ callId, name, arguments: args }: GatewayServerEvent) => {
-      let output = SEARCH_UNAVAILABLE;
-      if (name === WEB_SEARCH_TOOL_NAME) {
-        setCaption("searching the web…");
-        output = await runWebSearch(args, selection.lang);
-      }
-      if (over()) return;
-      send(call, {
-        type: "conversation-item-create",
-        item: { type: "function-call-output", callId, name, output },
-      });
+    const answerDelegation = async (delegationId: string) => {
+      setCaption("searching the web…");
+      const output = await runWebSearch({ query: call.lastUserText }, selection.lang);
+      if (!over()) prompt(call, output, delegationId);
     };
 
     const onEvent = (event: GatewayServerEvent) => {
       const wasCut = !!event.responseId && event.responseId === call.cutReply;
       switch (event.type) {
-        case "session-updated":
+        case "session-created":
           if (call.ready) break;
           call.ready = true;
           clearTimeout(call.connectTimer);
           for (const audio of call.early.drain()) send(call, { type: "input-audio-append", audio });
           setCallState("listening");
           setCaption("listening…");
-          greet();
+          prompt(call, agent.firstMessage);
           break;
         case "response-created":
           call.reply = event.responseId;
@@ -291,35 +248,36 @@ export function useGatewaySession(
         case "audio-transcript-delta":
           if (event.delta && !wasCut) pushAgentDelta(call, event.delta);
           break;
-        case "function-call-arguments-done":
-          if (!wasCut) void answerToolCall(event);
+        case "delegation-created":
+          if (event.delegationId) void answerDelegation(event.delegationId);
           break;
         case "response-done":
           // The end of a reply that was cut off can arrive after the next began.
           if (event.responseId !== call.reply) break;
           call.generating = false;
-          finishAgentTurn(call);
-          if (!call.greeted) {
-            call.greeted = true;
-            if (selection.webSearch) configure(true);
+          // Barge-in. The model stops its reply by itself, and says so first.
+          if (event.status === "cancelled" && call.cutReply !== call.reply) {
+            cutReply(call);
+            showInterrupted(call);
           }
+          finishAgentTurn(call);
           // The voice is still playing what was sent ahead of it.
           call.playback.whenDrained(() =>
             setCallState((s) => (s === "speaking" ? "listening" : s)),
           );
           break;
         case "speech-started":
-          // Barge-in. The model cancels a reply it is still producing by itself.
+          // Barge-in on the tail of a reply that had already been sent in full.
           if (!call.generating && !call.playback.isPlaying) break;
           cutReply(call);
           finishAgentTurn(call);
           showInterrupted(call);
           break;
         case "input-transcription-completed":
-          pushUser(event.transcript ?? "");
+          pushUser(call, event.transcript ?? "");
           break;
         case "error": {
-          const message = `— ${event.message ?? "AI Gateway error"} —`;
+          const message = `— ${gatewayErrorMessage(event)} —`;
           // Refused before it began (an unknown voice, say), the call would
           // otherwise wait on "establishing session…". Later errors aren't fatal.
           if (call.ready) setCaption(message);
@@ -332,19 +290,22 @@ export function useGatewaySession(
     const connect = async () => {
       let token: string;
       try {
-        token = await mintToken();
+        token = await mintGatewayToken();
       } catch (err) {
-        fail(
-          err instanceof TokenError
-            ? `— ${err.message} —`
-            : requestFailureCaption(err, "— could not reach token endpoint —"),
-        );
+        fail(tokenFailureCaption(err));
         return;
       }
       if (over()) return;
-      const ws = new WebSocket(gatewayRealtimeUrl(agent.model), gatewayProtocols(token));
+      const ws = new WebSocket(
+        gatewayRealtimeUrl(agent.model),
+        gatewayProtocols("realtime", token),
+      );
       call.ws = ws;
-      ws.onopen = () => configure(false);
+      ws.onopen = () =>
+        send(call, {
+          type: "session-update",
+          config: gatewaySessionConfig(agent, selection.webSearch),
+        });
       ws.onmessage = ({ data }) => {
         const event = over() ? null : parseGatewayEvent(data);
         if (event) onEvent(event);
@@ -353,7 +314,10 @@ export function useGatewaySession(
       ws.onclose = () => fail(call.ready ? "— call ended —" : "— connection error —");
     };
 
-    openMic().catch((err: unknown) => fail(micFailureCaption(err)));
+    // The mic opens alongside the connection, so the first words aren't lost.
+    openGatewayMic(ctx, over, onMicChunk)
+      .then((close) => (call.closeMic = close))
+      .catch((err: unknown) => fail(micFailureCaption(err)));
     void connect();
   }, [end, finishAgentTurn, pushAgentDelta, pushUser, showInterrupted]);
 

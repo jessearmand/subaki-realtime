@@ -1,12 +1,14 @@
 // Mints a single-use Vercel AI Gateway client secret, so the browser can open
-// the realtime WebSocket without ever seeing AI_GATEWAY_API_KEY. The secret is
-// bound to the one model this app calls.
+// a gateway WebSocket without ever seeing AI_GATEWAY_API_KEY. The secret is bound
+// to one model and one kind of socket: realtime, or transcription when the body
+// names an `sttModel` from config/gateway-cascade.json.
 //
 // The key is the signed-in user's own (Settings), or for the owner
 // AI_GATEWAY_API_KEY from the server's environment (lib/keys/resolve.ts).
 
 import { requireUser } from "@/lib/auth/require-user";
 import { missingKeyMessage, resolveKey } from "@/lib/keys/resolve";
+import { GATEWAY_STT_MODELS } from "@/lib/realtime/gateway-cascade-config";
 import { GATEWAY_REALTIME_MODEL } from "@/lib/realtime/realtime-model-config";
 
 export const runtime = "nodejs";
@@ -19,6 +21,11 @@ const TOKEN_TTL_SECONDS = 300;
 export async function POST(req: Request): Promise<Response> {
   const user = await requireUser(req);
   if (user instanceof Response) return user;
+  const body = (await req.json().catch(() => null)) as { sttModel?: unknown } | null;
+  const sttModel = body?.sttModel;
+  if (sttModel !== undefined && !GATEWAY_STT_MODELS.some((m) => m.id === sttModel)) {
+    return Response.json({ error: "Unknown transcription model." }, { status: 400 });
+  }
   const apiKey = await resolveKey("gateway", user);
   if (!apiKey) {
     return Response.json({ error: missingKeyMessage("gateway", user) }, { status: 500 });
@@ -30,8 +37,10 @@ export async function POST(req: Request): Promise<Response> {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: GATEWAY_REALTIME_MODEL,
-        expiresAfterSeconds: TOKEN_TTL_SECONDS,
+        model: sttModel ?? GATEWAY_REALTIME_MODEL,
+        expiresIn: TOKEN_TTL_SECONDS,
+        // Realtime is the default, and is not named.
+        ...(sttModel !== undefined && { routeKind: "transcription" }),
       }),
       signal: AbortSignal.timeout(10_000),
     });

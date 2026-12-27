@@ -1,6 +1,6 @@
 # Tsubaki — realtime voice console
 
-Brutalist/editorial voice console for talking to seven personas (aspects of one camellia spirit) over eight interchangeable realtime transports. The whole console, voice and UI, runs in **English or Japanese** from a single switch.
+Brutalist/editorial voice console for talking to seven personas (aspects of one camellia spirit) over nine interchangeable realtime transports. The whole console, voice and UI, runs in **English or Japanese** from a single switch.
 
 Stack: **Next.js 16 (App Router, Turbopack) · React 19 · Tailwind v4 · bun · oxlint/oxfmt**. ElevenLabs UI primitives (vendored) provide the orb, bars and mic picker.
 
@@ -60,7 +60,7 @@ Secrets live in **fnox** (`fnox.toml`, OS keychain-backed): `ELEVENLABS_API_KEY`
 - `components/ui/`: vendored ElevenLabs/shadcn. Editable, but excluded from oxlint; don't hand-fix its lint warnings.
 - Mobile (`tb-mobile`) swaps the sidebar for `MobileDrawer` (`nav.tsx`), which hosts the desktop `Sidebar` unchanged. A nav change therefore lands on both layouts.
 - The call view has two layouts built from the same parts (`call-orb`, `call-caption`, `call-controls`, `call-resume-bar`, `transcript-turns`): `call-view.tsx` on desktop, `mobile-call-view.tsx` on phones, with a bottom transcript sheet (`transcript-sheet.tsx`) and the `mobile-status.tsx` strip above every section. Change call behavior in the shared part, not in one layout. Phone styles are in `app/styles/mobile-call.css`.
-- `hooks/`: `use-session-routing` (transport + language), `use-tweaks` (localStorage settings, dark mode), `use-ja-fonts`, `use-lm-model`, `use-audio-output-devices`, `use-media-query`, `use-nav-keys`, `use-conversations` (history list + detail), `use-resume` (which stored call the next CALL continues).
+- `hooks/`: `use-session-routing` (transport + language), `use-tweaks` (localStorage settings, dark mode), `use-ja-fonts`, `use-lm-model` (MISTRAL), `use-gateway-picks` (VERCEL CASCADE models), `use-audio-output-devices`, `use-media-query`, `use-nav-keys`, `use-conversations` (history list + detail), `use-resume` (which stored call the next CALL continues).
 
 ### Session layer (`lib/realtime/`)
 
@@ -74,21 +74,22 @@ Secrets live in **fnox** (`fnox.toml`, OS keychain-backed): `ELEVENLABS_API_KEY`
 | ELEVENLABS | `elevenlabs` | `@elevenlabs/react` (WebRTC) | `agent` | `use-realtime-session`, `elevenlabs-agent` |
 | GOOGLE | `gemini` | Browser WS (v1beta `BidiGenerateContentConstrained`, `gemini-4-live`), `/api/gemini/token` | `prompt` | `use-gemini-session`, `gemini-agent`, `config/realtime-models.json` |
 | MISTRAL | `cascade` | STT → LM → TTS turns, `/api/{stt,llm,tts}` + STT proxy | none | `cascade-provider` skill |
-| VERCEL | `gateway` | Browser WS to Vercel AI Gateway, `/api/gateway/token` | `prompt` (+ transcription hint) | `use-gateway-session`, `gateway-agent`, `gateway-protocol`, `config/realtime-models.json` |
+| VERCEL | `gateway` | Browser WS to Vercel AI Gateway, `/api/gateway/token` | `voice` | `use-gateway-session`, `gateway-agent`, `gateway-protocol`, `config/realtime-models.json` |
+| VERCEL CASCADE | `gateway-cascade` | STT → LM → TTS, all through Vercel AI Gateway: STT over a browser WS, `/api/llm`, `/api/gateway/speech` | `voice` | `gateway-cascade-call`, `gateway-stt`, `gateway-cascade-config`, `config/gateway-cascade.json` |
 | KYUTAI | `moshi` | Local WS :8998 | none | `kyutai-local-provider` skill |
 
 - **Standalone personas** (`lib/standalone-personas.ts`) are not aspects of the spirit. ZARA (ザラ) is the dashboard-authored `explorer` agent plus `explorer-ja`, made by `scripts/elevenlabs/explorer-ja.ts` (rerun it to change the JA prompt; `gen-agent-configs.ts` doesn't cover either). One is listed only on the engines in `standalone.engines`; on any other, the last selected aspect becomes the selection (`hooks/use-persona.ts`). It keeps its own memory. Look personas up through `lib/personas.ts`; `PERSONAS` is the seven only.
 - **Personas are data, not env vars.** Each engine resolves model/voice/prompt from the selected persona at `start()` (`*-agent.ts`). The provider-neutral character model is `docs/persona-architecture.md`; the shared identity prompt is `shared-persona-prompt.ts`.
 - **Engine hooks read persona (and language, where they take it) through refs at `start()`**, never through stale closures.
 - **Per-start attempt tokens:** a language change mid-call hangs up and restarts the *same* hook (except on Gemini once connected, which switches in place; see Routing). A shared `endedRef` boolean alone lets leftover setup from the old call resume into the new one, because the new `start()` resets it to `false`.
-  - **Fenced:** xAI, OpenAI and Gemini give each `start()` its own token (`attemptRef` + `ended()`), checked by every async continuation. OPENAI LIVE gives each call its own `LiveConnection` and checks `connRef.current === conn` instead, and VERCEL does the same with its `Call` object.
+  - **Fenced:** xAI, OpenAI and Gemini give each `start()` its own token (`attemptRef` + `ended()`), checked by every async continuation. OPENAI LIVE gives each call its own `LiveConnection` and checks `connRef.current === conn` instead, and the two VERCEL rows do the same with a call object.
   - **Not fenced yet:** KYUTAI still relies on a shared `endedRef`, and the cascade has no per-start guard. Routing never restarts them in place, because they have no Japanese path and any route change moves the session to another hook. A fast manual hang-up → CALL could still hit the race.
   - Add the token before giving an engine a Japanese path, and in any new engine.
 - Engine hooks emit status captions as **English sentinel strings**, and `localizeCaption` (`lib/i18n.ts`, `CAPTION_KEYS`) maps them to keys. Adding a caption means adding the sentinel to `CAPTION_KEYS` and its key to both tables; otherwise it shows in English during a Japanese session. Rarer error captions still pass through untranslated.
 
 ### Web search (`lib/firecrawl/`)
 
-The live `search.web` tool. **The voice model's own web search comes first; Firecrawl is for the engines without one.** `Provider.search` (`lib/data.ts`) says which, and the tool's label in Settings and the call bar follows it. Turning the tool off disables both kinds, from the next CALL (ElevenLabs and the cascade: from the next search or turn).
+The live `search.web` tool. **The voice model's own web search comes first; Firecrawl is for the engines without one.** `Provider.search` (`lib/data.ts`) says which, and the tool's label in Settings and the call bar follows it. Turning the tool off disables both kinds, from the next CALL (ElevenLabs and the cascades: from the next search or turn).
 
 | Row | `search` | How |
 | --- | --- | --- |
@@ -98,13 +99,14 @@ The live `search.web` tool. **The voice model's own web search comes first; Fire
 | OPENAI | `firecrawl` | Firecrawl MCP with the OAuth connection, else the `web_search` function through `/api/firecrawl/search` |
 | ELEVENLABS | `firecrawl` | `web_search` client tool, attached to the agents by `scripts/elevenlabs/web-search-tool.ts --apply` |
 | MISTRAL | `firecrawl` | LM function calling inside `/api/llm` (`chat-search.ts`), on backends with `supportsTools` in `config/lm-models.json` |
-| VERCEL | `firecrawl` | `web_search` function through `/api/firecrawl/search`; the model answers the result by itself |
+| VERCEL | `firecrawl` | The model delegates to the client (`delegation-created`), which searches for the visitor's last words through `/api/firecrawl/search` |
+| VERCEL CASCADE | `firecrawl` | The same LM function calling as MISTRAL, in the session language |
 | KYUTAI | none | PersonaPlex takes no tools |
 
 - **Access** (`searchAccess`): the FIRECRAWL key (Settings, or `FIRECRAWL_API_KEY` for an owner) on the REST API, else the account's OAuth connection. Firecrawl accepts those OAuth tokens only on its MCP server, so that path is an MCP `tools/call`. Without either, calls work as before and have no web search.
 - **The API key never reaches the browser.** `/api/firecrawl/token` answers `mode: "function"` for a key, and hands out only the short-lived MCP token.
 - **The Realtime API never speaks tool results by itself.** After the response and all its calls end, the client sends `response.create` (`tool-follow-up.ts`), for MCP calls too.
-- One definition (name, description, parameters) in `lib/firecrawl/config.ts` serves every engine except VERCEL, whose model needs its own description. When to search is in the description, so rerun the ElevenLabs script after changing it.
+- One definition (name, description, parameters) in `lib/firecrawl/config.ts` serves every engine that takes tools (VERCEL's model doesn't; its rule is in `gateway-agent.ts`). When to search is in the description, so rerun the ElevenLabs script after changing it.
 - *Local check:* on each row, ask for today's news. The caption shows "searching the web…", then the answer is spoken without you saying anything more, in the session's language.
 
 ### Long-term memory (`lib/memory/`)
@@ -144,8 +146,9 @@ One `Lang` (`lib/lang.ts`: `"en" | "ja"`) drives three things together: which ag
 **Voice.** Each transport speaks Japanese at its own level (`Provider.ja`):
 - `agent` (ElevenLabs): a dedicated JA platform agent per persona (`tsubaki-<id>-ja`, `PERSONA_AGENT_IDS_JA`), with its own JA prompt and a cast native-speaker voice.
 - `voice` (OPENAI LIVE): Japanese through the instructions like `prompt`, but spoken by a native voice cast per persona (`config/openai-live-voices.json`): harema (feminine), shida (masculine), or a custom voice made from a text description by `scripts/openai-live/create-voices.ts` (needs the `api.voices.write` key scope). Until a custom voice has an id, the built-in voice speaks.
-- `prompt` (xAI, OpenAI, Gemini, VERCEL): `localizeAgent` (`lib/realtime/japanese.ts`) appends a language rule to the English persona prompt in both languages, so the toggle, not the language the user speaks, decides the reply language. For Japanese it also swaps the opening direction for the persona's `ja.greet`. The voice stays the same. xAI, OpenAI and VERCEL have no parameter for the spoken language, only a hint for transcribing the user (xAI's `language_hint`, sent as `ja` in Japanese sessions only); Gemini also sets `speechConfig.languageCode` `ja-JP` at setup (`SPEECH_LANGUAGE` in `gemini-agent.ts`), a hint that doesn't override the prompt's language. By ear it makes no audible difference against a call switched to Japanese mid-call without it, so the in-place switch below costs nothing.
-- none (cascade, KYUTAI): no Japanese path. Voxtral TTS has no Japanese and PersonaPlex is English-only. Don't fake one; set `ja` on the provider row only once the engine really speaks it.
+- `voice` (the VERCEL rows): the same, with voices cast in `gateway-agent.ts` and `config/gateway-cascade.json`. AssemblyAI has one Japanese voice, a feminine one, so on that model the masculine personas keep their English voice. `ja-voice.ts` names the voice in the UI. All of these castings are from descriptions, not yet by ear.
+- `prompt` (xAI, OpenAI, Gemini): `localizeAgent` (`lib/realtime/japanese.ts`) appends a language rule to the English persona prompt in both languages, so the toggle, not the language the user speaks, decides the reply language. For Japanese it also swaps the opening direction for the persona's `ja.greet`. The voice stays the same. xAI and OpenAI have no parameter for the spoken language, only a hint for transcribing the user (xAI's `language_hint`, sent as `ja` in Japanese sessions only); Gemini also sets `speechConfig.languageCode` `ja-JP` at setup (`SPEECH_LANGUAGE` in `gemini-agent.ts`), a hint that doesn't override the prompt's language. By ear it makes no audible difference against a call switched to Japanese mid-call without it, so the in-place switch below costs nothing.
+- none (MISTRAL, KYUTAI): no Japanese path. Voxtral TTS has no Japanese and PersonaPlex is English-only. Don't fake one; set `ja` on the provider row only once the engine really speaks it.
 
 **Routing** (`hooks/use-session-routing.ts`):
 - Japanese picked on a no-path transport fails over to the last transport a Japanese session ran on, else the best available (`agent`, then `voice`, then `prompt`).
@@ -185,12 +188,15 @@ One `Lang` (`lib/lang.ts`: `"en" | "ja"`) drives three things together: which ag
 - **xAI handles first-person crisis messages itself.** It sends an empty `completed` reply, then speaks its own safety message as a second reply, in English even in a Japanese call. The persona prompt's crisis rule doesn't run there. Don't treat the first `response.done` as the end. In a Japanese call the app drops that message and speaks its own line instead (`xai-silent-reply.ts`). In English it plays, and the line is spoken only if nothing is audible 3 s after the empty reply.
 - **xAI rejects PCM rates above 48 kHz**, and with them the whole audio config. `openXaiAudioContext` uses the device's rate when xAI accepts it, else 48 kHz.
 - **The speaking waveform** (`waveform.tsx`, shape in `lib/realtime/waveform.ts`) reads `SessionApi.readOutputBands`: frequency bands from a passive `AnalyserNode` (`spectrum.ts`), never in the playback path. An engine whose audio can't be read returns `false` and gets an approximate wave from `getOutputVolume` (the cascade does).
-- **VERCEL (AI Gateway)** speaks the gateway's normalized protocol (`gateway-protocol.ts`), not the model maker's.
-  - The client sends first: without a `session-update` right after `open`, the gateway closes with 1008. Any `error` before `session-updated` is fatal, because the socket stays open and silent after one (an unknown voice, say).
-  - The model searches reliably only with a tool rule at the very start of its prompt (`WEB_SEARCH_RULE` in `gateway-agent.ts`); after the persona, the rule is ignored. It is in the call's language. In Japanese the mini model still misses some searches; `elevenlabs/eleven-realtime-v1-max` missed none. The tool is added after the greeting, because offered earlier the model often searches before saying hello.
-  - After a tool result the model replies by itself. A `response-create` there makes it answer twice, unlike the Realtime API.
-  - The start of a reply arrives at about playing speed, so it plays through `ScheduledPlaybackQueue`. Transcripts carry delivery tags (`[calm]`), which `withoutDeliveryTags` removes.
-  - The gateway uses Vercel's ElevenLabs account, so only the model's built-in voices are sure to work; most of the voices cast for the ELEVENLABS row are refused with `invalid_voice_id`. A session ends after 10 minutes.
+- **Vercel AI Gateway has a separate API per kind of model**, and that is why it has two rows: a realtime WebSocket (VERCEL), and a transcription WebSocket, chat completions and a speech endpoint (VERCEL CASCADE). A token opens one socket, for one model, and for transcription only if minted with `routeKind: "transcription"`; otherwise the socket closes with 1006. Audio models from makers that have a row of their own (Google, ElevenLabs, xAI, Mistral, OpenAI) stay out of both catalogs.
+- **VERCEL runs Meta's Muse** (`use-gateway-session.ts`), through the gateway's normalized events, not Meta's.
+  - The first event must be a `session-update`, and a second one closes the session (1008). So nothing about the session can change during a call.
+  - `session-created` is the confirmation; there is no `session-updated`.
+  - One `context-append` holds at most 1,024 tokens, so longer text goes in parts (`splitContext`).
+  - No tools, no conversation items. `context-append` tells the model something and `response-create` makes it speak. A delegation carries no query.
+  - On voice barge-in the reply's `response-done` (`cancelled`) comes *before* `speech-started`.
+- **VERCEL CASCADE's turn-taking is in `gateway-cascade-call.ts`.** The transcriber may end a turn at a pause in mid-thought, so until the answer is audible, more speech takes the turn back and both parts are answered together. While the persona speaks the transcriber gets silence unless INTERRUPTIONS is on; it never gets nothing, because the session would lapse. The model's history keeps only the clauses that were heard.
+  - *Local check:* pause in the middle of a question; there should be one user turn and one answer.
 - **"speaking" lasts until the audio has been heard, not until it is generated.** xAI, OpenAI and Gemini finish sending a reply before playback ends. End the state from `PlaybackQueue.whenDrained` or OpenAI's `output_audio_buffer.stopped`, not from `response.done` / `turnComplete` alone.
 - **Gemini** output is fixed at 24 kHz, so `PlaybackQueue` takes an explicit buffer rate. One server message can bundle audio, transcripts and turn flags, so handle each field independently, never with else-if.
 

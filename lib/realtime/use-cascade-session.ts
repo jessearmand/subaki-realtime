@@ -15,7 +15,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SIGN_IN_EXPIRED_CAPTION, SignInExpiredError, apiFetch } from "@/lib/auth/api-fetch";
 import type { Persona } from "@/lib/data";
 import { resolveCascadeAgent } from "./cascade-agent";
-import { contentText } from "./chat-content";
+import { nextClause } from "./clauses";
+import { readLlmStream } from "./llm-stream";
 import { MistralStt } from "./mistral-stt";
 import { DEFAULT_STT_BACKEND_ID, DEFAULT_TTS_BACKEND_ID, resolveSttBackend } from "./voice-config";
 import type { CallState, SessionTurn } from "./types";
@@ -91,28 +92,6 @@ function getRecognitionCtor(): SpeechRecognitionCtor | null {
     webkitSpeechRecognition?: SpeechRecognitionCtor;
   };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
-}
-
-// Segment a streamed token buffer into speakable clauses (sentence end, or a
-// clause break once long enough) so TTS starts on the first clause.
-const SENTENCE_END = /[.!?](?=\s|$)/;
-const CLAUSE_BREAK = /[,;:](?=\s)/;
-const MIN_CLAUSE = 30;
-
-function nextClause(buf: string): [string, string] | null {
-  const end = buf.match(SENTENCE_END);
-  if (end && end.index != null) {
-    const cut = end.index + 1;
-    return [buf.slice(0, cut).trim(), buf.slice(cut)];
-  }
-  if (buf.length >= MIN_CLAUSE) {
-    const c = buf.match(CLAUSE_BREAK);
-    if (c && c.index != null) {
-      const cut = c.index + 1;
-      return [buf.slice(0, cut).trim(), buf.slice(cut)];
-    }
-  }
-  return null;
 }
 
 // Clauses play in a plain <audio> element or through speechSynthesis, neither of
@@ -432,38 +411,19 @@ export function useCascadeSession(
           setCaption("— LM error —");
           throw new Error("llm");
         }
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let sse = "";
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          sse += decoder.decode(value, { stream: true });
-          const lines = sse.split("\n");
-          sse = lines.pop() ?? "";
-          for (const line of lines) {
-            const t = line.trim();
-            if (!t.startsWith("data:")) continue;
-            const data = t.slice(5).trim();
-            if (data === "[DONE]") continue;
-            let delta = "";
-            try {
-              const event = JSON.parse(data);
-              if (event?.status === "searching") setCaption("searching the web…");
-              delta = contentText(event?.choices?.[0]?.delta?.content);
-            } catch {
-              continue;
-            }
-            if (!delta) continue;
-            full += delta;
-            buf += delta;
-            setCaption(full);
-            setTurns((prev) => prev.map((x) => (x.id === agentTurnId ? { ...x, text: full } : x)));
-            let seg: [string, string] | null;
-            while ((seg = nextClause(buf))) {
-              if (seg[0]) enqueue(seg[0]);
-              buf = seg[1];
-            }
+        for await (const event of readLlmStream(res.body)) {
+          if (event.type === "searching") {
+            setCaption("searching the web…");
+            continue;
+          }
+          full += event.text;
+          buf += event.text;
+          setCaption(full);
+          setTurns((prev) => prev.map((x) => (x.id === agentTurnId ? { ...x, text: full } : x)));
+          let seg: [string, string] | null;
+          while ((seg = nextClause(buf))) {
+            if (seg[0]) enqueue(seg[0]);
+            buf = seg[1];
           }
         }
         if (buf.trim()) enqueue(buf.trim());

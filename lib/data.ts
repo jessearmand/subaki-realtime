@@ -76,7 +76,8 @@ export function resolvePersona(p: Persona, lang: Lang): ResolvedPersona {
  *               native-speaker voice). ElevenLabs; the preferred failover target.
  *  - "voice"  — Japanese through the instructions, like "prompt", but spoken by
  *               a native Japanese voice cast per persona (OPENAI LIVE: harema,
- *               shida, or a custom voice; config/openai-live-voices.json).
+ *               shida, or a custom voice) and the two VERCEL rows.
+ *               lib/realtime/ja-voice.ts names it.
  *  - "prompt" — Japanese is set through the instructions and the opening
  *               line, spoken by the persona's usual voice. xAI and OpenAI take
  *               only a hint for transcribing the user; Gemini adds
@@ -103,6 +104,7 @@ export interface Provider {
     | "gemini"
     | "cascade"
     | "gateway"
+    | "gateway-cascade"
     | "moshi";
   /** Japanese support level; absent ⇒ none. */
   ja?: JaSupport;
@@ -340,13 +342,24 @@ export const PROVIDERS: Provider[] = [
   {
     id: "gateway",
     name: "VERCEL",
-    // Without the maker's prefix: the column is narrow, and the note names ElevenLabs.
+    // Without the maker's prefix: the column is narrow, and the note names Meta.
     model: GATEWAY_REALTIME_MODEL.replace(/^.*\//, ""),
     exec: "remote",
-    note: "ElevenLabs speech-to-speech through Vercel AI Gateway. Fast, natural turn-taking.",
+    note: "Meta's Muse speech-to-speech through Vercel AI Gateway. Native Japanese voices.",
     engine: "gateway",
     search: "firecrawl",
-    ja: "prompt",
+    ja: "voice",
+  },
+  {
+    id: "gateway-cascade",
+    name: "VERCEL CASCADE",
+    // Static label; the UI shows the picked language model (providerModelLabel).
+    model: "cascade",
+    exec: "remote",
+    note: "STT→LM→TTS through Vercel AI Gateway. Pick each model; mix makers freely.",
+    engine: "gateway-cascade",
+    search: "firecrawl",
+    ja: "voice",
   },
   {
     id: "kyutai",
@@ -379,7 +392,7 @@ export const TRANSCRIPT_SCRIPT: TranscriptTurn[] = [
   { who: "user", text: "Walk me through what you can do." },
   {
     who: "agent",
-    text: "I can run a realtime voice session against eight providers — OpenAI, OpenAI Live, ElevenLabs, Google, xAI, Mistral, Vercel and Kyutai. Mid-call I can interrupt, swap voices, and call tools. Where do you want to start?",
+    text: "I can run a realtime voice session against nine transports — OpenAI, OpenAI Live, ElevenLabs, Google, xAI, Mistral, Vercel, Vercel Cascade and Kyutai. Mid-call I can interrupt, swap voices, and call tools. Where do you want to start?",
   },
   { who: "user", text: "Show me the persona library." },
   {

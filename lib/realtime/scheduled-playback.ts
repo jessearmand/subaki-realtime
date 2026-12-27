@@ -14,10 +14,10 @@
 // never underruns; on underrun (a chunk arrives after its slot passed) the
 // stream re-anchors with the same lead — one gap, not a crackle.
 //
-// The AI Gateway engine uses it for turn-based replies too, because the start of
-// each arrives at about realtime. For that it takes the conversation item a chunk
-// belongs to, and reports, like PlaybackQueue, what `stop()` cut and when a reply
-// has been heard.
+// Both AI Gateway engines use it for turn-based replies: Muse sends its replies at
+// about the pace they play, and the cascade queues whole clauses back to back. For
+// that it takes the item (a conversation item, a clause) a chunk belongs to, and
+// reports, like PlaybackQueue, what `stop()` cut and when a reply has been heard.
 
 import { createVoiceAnalyser } from "./spectrum";
 import { calculateRms, type CutReply } from "./xai-audio";

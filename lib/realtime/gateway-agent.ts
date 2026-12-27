@@ -1,116 +1,95 @@
-// Vercel AI Gateway agent configuration: which voice each persona has on the
-// gateway's realtime model, and the session it opens.
+// VERCEL row agent configuration: which voice each persona has on Meta's Muse,
+// the gateway's realtime model, and the session it opens.
 //
 // The prompts and opening directions are the condensed ones in xai-agent.ts:
-// this model, too, wants a short prompt, and one document per persona is
-// enough for both. Only the casting is this engine's own.
-//
-// Voices are the model's built-in ones. The gateway calls ElevenLabs with
-// Vercel's account, so the library voices cast for the platform agents
-// (scripts/elevenlabs/gen-agent-configs.ts) are refused here with
-// `invalid_voice_id`: 12 of the 14 were when tested. Bringing your own
-// ElevenLabs key to the gateway (BYOK) should open them; that is untested.
+// one short document per persona is enough for both. Only the casting is this
+// engine's own. Muse's voices each speak one language natively, so the cast is
+// per language.
 
-import { WEB_SEARCH_PARAMETERS, WEB_SEARCH_TOOL_NAME } from "@/lib/firecrawl/config";
 import type { Lang } from "@/lib/lang";
-import { GATEWAY_SAMPLE_RATE } from "./gateway-protocol";
 import { GATEWAY_REALTIME_MODEL } from "./realtime-model-config";
 import { resolveXaiAgent } from "./xai-agent";
 
-export type GatewayVoice =
-  | "brian"
-  | "chris"
-  | "george"
-  | "jessica"
-  | "liam"
-  | "lily"
-  | "matilda"
-  | "michael"
-  | "sarah"
-  | "will"
-  | (string & {});
-
-// A first casting, not yet auditioned. Recast by ear.
-const PERSONA_VOICES: Record<string, GatewayVoice> = {
-  aria: "sarah",
-  onyx: "brian",
-  sage: "chris",
-  nova: "jessica",
-  echo: "matilda",
-  cipher: "george",
-  vesper: "lily",
+// A first casting from Meta's voice descriptions, not yet auditioned. Recast by ear.
+const PERSONA_VOICES: Record<Lang, Record<string, string>> = {
+  en: {
+    aria: "apricot",
+    onyx: "canyon",
+    sage: "almanac",
+    nova: "bell",
+    echo: "blanket",
+    cipher: "moon",
+    vesper: "cello",
+  },
+  ja: {
+    aria: "magnolia",
+    onyx: "andes",
+    sage: "hawk",
+    nova: "lamp",
+    echo: "orchard",
+    cipher: "cinder",
+    vesper: "spring",
+  },
 };
-const DEFAULT_VOICE: GatewayVoice = "sarah";
+const DEFAULT_VOICE: Record<Lang, string> = { en: "jade", ja: "magnolia" };
+
+export function gatewayVoice(personaId: string | undefined, lang: Lang): string {
+  return (personaId && PERSONA_VOICES[lang][personaId]) || DEFAULT_VOICE[lang];
+}
+
+/** The pauses Muse accepts as the end of a turn. */
+const SILENCE_MS = [200, 400, 600, 800, 1000];
+const DEFAULT_SILENCE_MS = 800;
+
+function nearestSilence(ms: number): number {
+  return SILENCE_MS.reduce((best, x) => (Math.abs(x - ms) < Math.abs(best - ms) ? x : best));
+}
 
 export interface GatewayAgentConfig {
   lang: Lang;
   model: string;
-  voice: GatewayVoice;
+  voice: string;
   instructions: string;
-  /** Elicits the opening line, as a user message the visitor never sees. */
+  /** Elicits the opening line; the visitor never sees it. */
   firstMessage: string;
-  /** Helps transcribe the visitor; it doesn't set the language of the replies. */
-  transcriptionLanguage?: string;
+  /** How long the visitor must pause before the persona answers. */
+  silenceDurationMs: number;
 }
 
 export function resolveGatewayAgent(personaId?: string, lang: Lang = "en"): GatewayAgentConfig {
-  const { instructions, firstMessage, languageHint } = resolveXaiAgent(personaId, lang);
+  const { instructions, firstMessage, turnDetection } = resolveXaiAgent(personaId, lang);
   return {
     lang,
     model: GATEWAY_REALTIME_MODEL,
-    voice: (personaId && PERSONA_VOICES[personaId]) || DEFAULT_VOICE,
+    voice: gatewayVoice(personaId, lang),
     instructions,
     firstMessage,
-    transcriptionLanguage: languageHint,
+    silenceDurationMs: nearestSilence(turnDetection.silence_duration_ms ?? DEFAULT_SILENCE_MS),
   };
 }
 
-const WEB_SEARCH_TOOL = {
-  type: "function",
-  name: WEB_SEARCH_TOOL_NAME,
-  description:
-    "Search the live web. Always call this for news, weather, prices, schedules and anything recent.",
-  parameters: WEB_SEARCH_PARAMETERS,
-} as const;
-
-// What makes this model search. It weighs the start of the prompt most: with the
-// rule after the persona, or with only a tool description, it said a tree can't
-// know the news, or promised to look and didn't. In Japanese calls the rule has
-// to be in Japanese. Asked for the news, the mini model then searched 8 of 8
-// times in English and 12 of 16 in Japanese; the max model, 16 of 16 in Japanese.
+// Muse takes no function tools. It can delegate a question to the client, which
+// answers with text; the prompt says what to delegate.
 const WEB_SEARCH_RULE: Record<Lang, string> = {
   en:
-    "TOOLS: You are connected to the internet through the web_search tool. For news, weather, " +
-    "prices, schedules or anything recent, your reply must be a web_search call with no speech " +
-    "before it. Then answer briefly from the results, in the language of the conversation, and " +
-    "never read a URL aloud. Don't call it for greetings, small talk or questions about yourself.",
+    "You can search the web by delegating. For news, weather, prices, schedules or anything " +
+    "recent, always delegate a web search, then answer briefly from the results and never read " +
+    "a URL aloud. Don't delegate greetings, small talk or questions about yourself.",
   ja:
-    "ツール: あなたは web_search ツールでインターネットにつながっている。ニュース、天気、価格、予定、" +
-    "最近の出来事を聞かれたら、何も話さずに、まず必ず web_search を呼び出すこと。「調べます」と言うだけで" +
-    "終えない。結果を見ずに内容を作らない。結果が届いたら日本語で短く答え、URL は読み上げない。" +
-    "挨拶、雑談、自分自身についての質問では呼び出さない。",
+    "あなたは委任によってウェブを検索できる。ニュース、天気、価格、予定、最近の出来事を聞かれたら、" +
+    "必ずウェブ検索を委任し、結果から日本語で短く答える。URL は読み上げない。" +
+    "挨拶、雑談、自分自身についての質問では委任しない。",
 };
 
-/**
- * The `config` of a `session-update`. A call opens without web search and turns
- * it on after the greeting, because offered the tool from the start, the model
- * often searched before it said hello.
- */
+/** The `config` of the `session-update`. Muse accepts only one, as the first event. */
 export function gatewaySessionConfig(agent: GatewayAgentConfig, webSearch: boolean) {
-  const format = { type: "audio/pcm", rate: GATEWAY_SAMPLE_RATE };
   return {
     instructions: webSearch
       ? `${WEB_SEARCH_RULE[agent.lang]}\n\n${agent.instructions}`
       : agent.instructions,
     voice: agent.voice,
-    inputAudioFormat: format,
-    outputAudioFormat: format,
-    // Sent even when empty: this is what asks for the visitor's transcript.
-    inputAudioTranscription: agent.transcriptionLanguage
-      ? { language: agent.transcriptionLanguage }
-      : {},
-    // ElevenLabs' realtime models don't support server-vad.
-    turnDetection: { type: "semantic-vad" },
-    ...(webSearch && { tools: [WEB_SEARCH_TOOL] }),
+    turnDetection: { type: "server-vad", silenceDurationMs: agent.silenceDurationMs },
+    inputAudioTranscription: {},
+    ...(webSearch && { providerOptions: { meta: { delegation: { type: "client" } } } }),
   };
 }

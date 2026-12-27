@@ -26,6 +26,7 @@ import { GATEWAY_SAMPLE_RATE } from "./gateway-protocol";
 import { GatewayTranscriber } from "./gateway-stt";
 import { tokenFailureCaption } from "./gateway-token";
 import { readLlmStream } from "./llm-stream";
+import { LateTranscripts } from "./late-transcript";
 import { micFailureCaption } from "./mic-capture";
 import { ScheduledPlaybackQueue } from "./scheduled-playback";
 import type { CallState, SessionTurn } from "./types";
@@ -77,6 +78,8 @@ interface Reply {
   text: string;
   /** In speaking order. A clause's index is its playback item. */
   clauses: string[];
+  /** The clauses that went to playback; one whose synthesis failed never does. */
+  spoken: string;
   audible: boolean;
 }
 
@@ -96,7 +99,10 @@ export class GatewayCascadeCall {
   private userTurn: { id: string; text: string } | null = null;
   /** Push-to-talk: transcripts waiting for Send. */
   private held = "";
+  /** The latest partial transcript: the words not taken yet, and as received. */
   private partial = "";
+  private rawPartial = "";
+  private readonly late = new LateTranscripts();
   /** Send was pressed; the transcriber hears silence so that it finishes. */
   private sending = false;
   private finalTimer?: ReturnType<typeof setTimeout>;
@@ -195,6 +201,7 @@ export class GatewayCascadeCall {
   /** Sessions end by themselves too: after an hour, or minutes without speech. */
   private reopenTranscriber(livedMs: number, message?: string): void {
     if (this.over) return;
+    this.late.clear();
     if (livedMs >= STT_HEALTHY_MS) this.sttRetries = 0;
     if (this.sttRetries++ >= MAX_STT_RECONNECTS) {
       this.fail(message ? `— ${message} —` : "— connection error —");
@@ -205,11 +212,14 @@ export class GatewayCascadeCall {
 
   private awaitFinal(ms: number): void {
     clearTimeout(this.finalTimer);
-    this.finalTimer = setTimeout(() => this.onFinal(this.partial), ms);
+    this.finalTimer = setTimeout(() => {
+      this.late.take(this.rawPartial);
+      this.endUtterance(this.partial);
+    }, ms);
   }
 
   private readonly onPartial = (raw: string) => {
-    const text = raw.trim();
+    const text = this.late.fresh(raw.trim());
     if (this.over || !text) return;
     if (this.reply?.audible) {
       // Said before the reply began, unless the mic is open over it.
@@ -220,15 +230,29 @@ export class GatewayCascadeCall {
       this.dropReply();
     }
     this.partial = text;
+    this.rawPartial = raw.trim();
     this.opts.view.setCaption(this.history.join(this.held, text));
     if (!this.sending) this.awaitFinal(FINAL_TIMEOUT_MS);
   };
 
   private readonly onFinal = (raw: string) => {
     if (this.over) return;
+    const late = this.late.pending;
+    const text = this.late.fresh(raw.trim());
+    this.late.clear();
+    if (late) {
+      // Answered already. Anything said since has a partial of its own.
+      if (!text) return;
+      // As in onPartial: said before the reply began.
+      if (this.reply?.audible && !this.opts.settings().voiceBargeIn) return;
+    }
+    this.endUtterance(text);
+  };
+
+  private endUtterance(text: string): void {
     clearTimeout(this.finalTimer);
     this.partial = "";
-    const text = raw.trim();
+    this.rawPartial = "";
     if (this.opts.settings().pushToTalk && !this.sending) {
       if (!text) return;
       this.held = this.history.join(this.held, text);
@@ -236,7 +260,7 @@ export class GatewayCascadeCall {
       return;
     }
     this.takeTurn(text);
-  };
+  }
 
   /** The visitor's turn is over: answer it, with anything held for Send. */
   private takeTurn(last: string): void {
@@ -271,6 +295,7 @@ export class GatewayCascadeCall {
       abort: new AbortController(),
       text: "",
       clauses: [],
+      spoken: "",
       audible: false,
     };
     this.reply = reply;
@@ -288,6 +313,7 @@ export class GatewayCascadeCall {
           const samples = await audio;
           if (signal.aborted) return;
           reply.audible = true;
+          reply.spoken = this.history.join(reply.spoken, clause);
           this.playback.enqueue(samples, item);
           this.setState("speaking");
         } catch (err) {
@@ -325,7 +351,7 @@ export class GatewayCascadeCall {
     }
     await spoken;
     if (signal.aborted) return;
-    this.playback.whenDrained(() => this.finishReply(reply, reply.text, failure));
+    this.playback.whenDrained(() => this.finishReply(reply, reply.spoken, failure));
   }
 
   private async askModel(signal: AbortSignal): Promise<ReadableStream<Uint8Array>> {

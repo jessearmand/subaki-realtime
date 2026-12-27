@@ -59,6 +59,7 @@ Secrets live in **fnox** (`fnox.toml`, OS keychain-backed): `ELEVENLABS_API_KEY`
 - `components/tsubaki/`: our components. `app-shell.tsx` is the client boundary for the page; `providers.tsx` is the `"use client"` wrapper for client-only context providers.
 - `components/ui/`: vendored ElevenLabs/shadcn. Editable, but excluded from oxlint; don't hand-fix its lint warnings.
 - Mobile (`tb-mobile`) swaps the sidebar for `MobileDrawer` (`nav.tsx`), which hosts the desktop `Sidebar` unchanged. A nav change therefore lands on both layouts.
+- The call view has two layouts built from the same parts (`call-orb`, `call-caption`, `call-controls`, `call-resume-bar`, `transcript-turns`): `call-view.tsx` on desktop, `mobile-call-view.tsx` on phones, with a bottom transcript sheet (`transcript-sheet.tsx`) and the `mobile-status.tsx` strip above every section. Change call behavior in the shared part, not in one layout. Phone styles are in `app/styles/mobile-call.css`.
 - `hooks/`: `use-session-routing` (transport + language), `use-tweaks` (localStorage settings, dark mode), `use-ja-fonts`, `use-lm-model`, `use-audio-output-devices`, `use-media-query`, `use-nav-keys`, `use-conversations` (history list + detail), `use-resume` (which stored call the next CALL continues).
 
 ### Session layer (`lib/realtime/`)

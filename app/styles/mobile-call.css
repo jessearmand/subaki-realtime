@@ -1,0 +1,175 @@
+/* The call on a phone: status strip, stage, docked controls, transcript sheet. */
+
+.tb-mobile-status {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--hair);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--ink-3);
+}
+
+/* Clips the closed sheet, which hangs below the bottom edge. */
+.tb-mobile-call {
+  --sheet-handle: 32px;
+  flex: 1 1 auto;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.tb-mobile-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px 12px;
+}
+.tb-mobile-stage-top {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.tb-mobile-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+}
+
+.tb-mobile-orb-area {
+  padding: 8px 0;
+  gap: 8px;
+}
+/* Leaves room for the bars slot, the state line and the manual-turn hint. */
+.tb-mobile-orb-fit {
+  width: min(100cqh - 100px, 100cqw - 24px, 220px);
+  height: min(100cqh - 100px, 100cqw - 24px, 220px);
+}
+.tb-mobile-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.tb-mobile-orb-area .tb-call-manual-hint {
+  margin-top: 0;
+}
+.tb-hint-off {
+  visibility: hidden;
+}
+
+.tb-mobile-caption-area {
+  padding-top: 6px;
+}
+.tb-mobile-caption-area .tb-scroll-area {
+  padding: 8px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+.tb-mobile-caption {
+  margin: 0;
+  padding: 0 4px;
+  font-family: var(--tb-serif);
+  font-style: italic;
+  font-size: 17px;
+  color: var(--ink);
+  text-align: center;
+  text-wrap: pretty;
+}
+.tb-mobile-caption-q {
+  color: var(--accent);
+}
+
+.tb-mobile-controls {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+}
+/* The closed sheet's handle sits under the buttons. */
+.tb-mobile-controls-sheet {
+  padding-bottom: calc(14px + var(--sheet-handle));
+}
+
+.tb-mobile-sheet {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 5;
+  max-height: 70%;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+  transform: translateY(calc(100% - var(--sheet-handle)));
+  transition: transform 0.28s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.tb-mobile-sheet.open {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-mobile-sheet {
+    transition: none;
+  }
+}
+.tb-mobile-sheet-handle {
+  appearance: none;
+  flex: 0 0 auto;
+  width: 100%;
+  height: calc(var(--sheet-handle) - 1px);
+  padding: 0 8px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--hair);
+  border-radius: 0;
+  font: inherit;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--ink-3);
+  text-align: center;
+  cursor: pointer;
+}
+/* A flex column itself, so its scroll area shrinks to the sheet's max height. */
+.tb-mobile-sheet-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.tb-mobile-sheet-scroll .tb-scroll-area {
+  height: auto;
+  min-height: 0;
+  padding: 0;
+}
+.tb-mobile-sheet-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* A phone on its side: orb beside caption, or the halves are too short for the orb. */
+@media (orientation: landscape) and (max-height: 480px) {
+  .tb-mobile-body {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: 1fr 1fr;
+  }
+  .tb-mobile-caption-area {
+    border-top: 0;
+    border-left: 1px dashed var(--hair);
+  }
+}

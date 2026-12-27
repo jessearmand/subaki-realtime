@@ -79,7 +79,12 @@ interface LiveCallCtx {
 }
 
 function priorTurns(resume: ConversationDetail | null): SessionTurn[] {
-  return (resume?.transcript ?? []).map((t, i) => ({ id: `h${i}`, who: t.who, text: t.text }));
+  return (resume?.transcript ?? []).map((t, i) => ({
+    id: `h${i}`,
+    who: t.who,
+    text: t.text,
+    prior: true,
+  }));
 }
 
 /**

@@ -5,6 +5,8 @@ import { TopBar } from "./top-bar";
 import { Sidebar, MobileDrawer, type NavId } from "./nav";
 import { I18nContext } from "./i18n-context";
 import { CallView } from "./call-view";
+import { MobileCallView } from "./mobile-call-view";
+import { MobileStatus } from "./mobile-status";
 import { PersonasView } from "./personas-view";
 import { ProvidersView } from "./providers-view";
 import { ConversationsView } from "./conversations-view";
@@ -117,6 +119,18 @@ export function AppShell() {
     />
   );
 
+  const callProps = {
+    tweaks,
+    session,
+    persona: shown,
+    provider,
+    lang,
+    setLang,
+    tools: shownTools,
+    resuming: resume.armed,
+    onClearResume: resume.clear,
+  };
+
   return (
     <I18nContext.Provider value={t}>
       <div
@@ -129,25 +143,23 @@ export function AppShell() {
           onMenu={isMobile ? () => setMenuOpen((o) => !o) : undefined}
           menuOpen={menuOpen}
         />
+        {isMobile && (
+          <MobileStatus
+            personaName={shown.name}
+            providerName={provider.name}
+            callState={session.callState}
+          />
+        )}
         <div className="tb-shell">
           {!isMobile && sidebar(setNav)}
           <main className="tb-main">
             <RoutingNotice notice={routing.notice} personaId={persona.id} />
-            {nav === "call" && (
-              <CallView
-                tweaks={tweaks}
-                session={session}
-                persona={shown}
-                provider={provider}
-                providerModel={providerModel}
-                lang={lang}
-                setLang={setLang}
-                compact={isMobile}
-                tools={shownTools}
-                resuming={resume.armed}
-                onClearResume={resume.clear}
-              />
-            )}
+            {nav === "call" &&
+              (isMobile ? (
+                <MobileCallView {...callProps} />
+              ) : (
+                <CallView {...callProps} providerModel={providerModel} />
+              ))}
             {nav === "conversations" && (
               <ConversationsView
                 lang={lang}

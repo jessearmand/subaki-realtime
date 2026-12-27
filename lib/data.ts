@@ -367,12 +367,12 @@ export const TRANSCRIPT_SCRIPT: TranscriptTurn[] = [
   { who: "user", text: "Walk me through what you can do." },
   {
     who: "agent",
-    text: "I can run a realtime voice session against seven providers — OpenAI, ElevenLabs, Google, xAI, Mistral, fal.ai and Kyutai. Mid-call I can interrupt, swap voices, and call tools. Where do you want to start?",
+    text: "I can run a realtime voice session against eight providers — OpenAI, OpenAI Live, ElevenLabs, Google, xAI, Mistral, fal.ai and Kyutai. Mid-call I can interrupt, swap voices, and call tools. Where do you want to start?",
   },
   { who: "user", text: "Show me the persona library." },
   {
     who: "agent",
-    text: "Opening it. You'll see six built-in voices and a slot to clone your own from a 30-second sample. Each voice carries its own pitch range, pacing, and accent — selection persists across providers, so swapping the backend mid-call doesn't change who the agent sounds like.",
+    text: "Opening it. You'll see seven built-in voices and a slot to clone your own from a 30-second sample. Each voice carries its own pitch range, pacing, and accent — selection persists across providers, so swapping the backend mid-call doesn't change who the agent sounds like.",
   },
   { who: "user", text: "What's the difference between ARIA and SAGE?" },
   {

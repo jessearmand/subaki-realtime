@@ -173,9 +173,3 @@
     border-left: 1px dashed var(--hair);
   }
 }
-
-/* Tracked caps don't translate: tighten and lift the Japanese labels. */
-.tsubaki[data-lang="ja"] :is(.tb-mobile-status, .tb-mobile-state, .tb-mobile-sheet-handle) {
-  font-size: 10.5px;
-  letter-spacing: 0.04em;
-}

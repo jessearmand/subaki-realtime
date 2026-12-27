@@ -2317,6 +2317,9 @@
     .tb-prov-inset-count,
     .tb-tool-status,
     .tb-call-manual-hint,
+    .tb-mobile-status,
+    .tb-mobile-state,
+    .tb-mobile-sheet-handle,
     .tb-ja-mark
   ) {
   font-size: 10.5px;

@@ -443,7 +443,8 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "prov.note.gemini": "最初のトークンまでの遅延が最小。映像入力に対応。",
     "prov.note.mistral":
       "STT→LM→TTS のカスケード。各レッグをクラウド（HF/Mistral）またはオンデバイス（llama-server + mlx-audio）で実行。",
-    "prov.note.fal": "全二重の音声対音声（NVIDIA PersonaPlex）。話しながら聞く。",
+    "prov.note.gateway":
+      "ElevenLabs の音声対音声モデルを Vercel AI Gateway 経由で利用。応答が速く、やり取りが自然。",
     "prov.note.kyutai":
       "PersonaPlex RL ファインチューンをオンデバイス（MLX）で全二重実行。`mise run personaplex-local` が必要。",
     "spec.engine": "エンジン",

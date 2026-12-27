@@ -18,7 +18,7 @@ import { useOpenaiSession } from "./use-openai-session";
 import { useOpenaiLiveSession } from "./use-openai-live-session";
 import { useGeminiSession } from "./use-gemini-session";
 import { useCascadeSession } from "./use-cascade-session";
-import { useFalSession } from "./use-fal-session";
+import { useGatewaySession } from "./use-gateway-session";
 import { useMoshiSession } from "./use-moshi-session";
 
 const SCRIPT_TURNS: SessionTurn[] = TRANSCRIPT_SCRIPT.map((t, i) => ({
@@ -59,7 +59,7 @@ function mockCaption(state: CallState): string {
  *   - "openai" → real gpt-realtime voice via WebRTC (useOpenaiSession)
  *   - "openai-live" → GPT-Live via WebRTC, session made server-side (useOpenaiLiveSession)
  *   - "gemini" → real Gemini Live voice via a direct WebSocket (useGeminiSession)
- *   - "fal" → full-duplex PersonaPlex via a direct WebSocket (useFalSession)
+ *   - "gateway" → an ElevenLabs realtime model via Vercel AI Gateway (useGatewaySession)
  *   - "moshi" → full-duplex PersonaPlex on the LOCAL MLX server (useMoshiSession)
  * All expose the same `SessionApi` so the UI is provider-agnostic.
  *
@@ -194,7 +194,7 @@ export function useRealtimeSession({
     pushToTalk ?? false,
     webSearch,
   );
-  const fal = useFalSession(engine === "fal", persona);
+  const gateway = useGatewaySession(engine === "gateway", persona, lang, webSearch);
   const moshi = useMoshiSession(engine === "moshi", persona);
   // Whichever custom engine is active owns the session; null ⇒ ElevenLabs/mock.
   const custom =
@@ -208,8 +208,8 @@ export function useRealtimeSession({
             ? gemini
             : engine === "cascade"
               ? cascade
-              : engine === "fal"
-                ? fal
+              : engine === "gateway"
+                ? gateway
                 : engine === "moshi"
                   ? moshi
                   : null;

@@ -85,8 +85,8 @@ page only ever sees each key's state. A route uses your own key first; only
 an owner (`TSUBAKI_OWNER_EMAILS`, and the dev user) falls back to the fnox
 keys. If you lose the master key, the saved keys can't be read: type them
 again. A removed or replaced key can keep working on the STT proxy for up to
-30 s, until its read cache expires. `MEM0_API_KEY`, `ARCHIL_API_KEY` and
-`FAL_API_KEY` stay server keys.
+30 s, until its read cache expires. `MEM0_API_KEY` and `ARCHIL_API_KEY`
+stay server keys.
 
 Other scripts:
 
@@ -294,8 +294,8 @@ there is one, and **Firecrawl** where there isn't:
 | Row | Web search |
 | --- | --- |
 | XAI, GOOGLE, OPENAI LIVE | built in (`web_search`, `googleSearch`, hosted `web_search`) |
-| OPENAI, ELEVENLABS, MISTRAL | Firecrawl |
-| FAL.AI, KYUTAI | none: PersonaPlex takes no tools |
+| OPENAI, ELEVENLABS, VERCEL, MISTRAL | Firecrawl |
+| KYUTAI | none: PersonaPlex takes no tools |
 
 Give Firecrawl access in one of two ways; without either, those rows run
 without web search:
@@ -396,17 +396,22 @@ with the built-in `googleSearch` tool. Sessions are capped by Google at ~10 min
 of connection (15 min audio) — fine for a console call; session resumption is
 not wired.
 
-## Wiring the fal.ai PersonaPlex provider (full-duplex)
+## Wiring the Vercel AI Gateway provider
 
-The **FAL.AI** row runs [NVIDIA PersonaPlex](https://huggingface.co/nvidia/personaplex-7b-v1)
-hosted on fal.ai — a **full-duplex** speech-to-speech model that listens while
-it speaks (the model greets first, barge-in is native, no user-side ASR). The
-browser opens a direct WebSocket to `wss://fal.run/fal-ai/personaplex/realtime`
-(msgpack frames, PCM16 @ 24 kHz) with a JWT minted at `POST /api/fal/token`.
-Keep `FAL_API_KEY` in **fnox** and run `mise run dev`; use headphones.
+The **VERCEL** row calls an ElevenLabs speech-to-speech model through
+[Vercel AI Gateway](https://vercel.com/docs/ai-gateway). `POST /api/gateway/token`
+mints a single-use token bound to the model, and the browser opens the gateway's
+realtime WebSocket with it (PCM16 @ 24 kHz both ways). It speaks both languages
+and searches the web through Firecrawl.
 
-Full setup, per-persona config, greeting-gate/continuous-timeline rules, and
-gotchas: [.claude/skills/fal-personaplex-provider/SKILL.md](.claude/skills/fal-personaplex-provider/SKILL.md).
+Give it an AI Gateway key: `AI_GATEWAY_API_KEY` in **fnox**, or
+Settings → PROVIDER KEYS → AI GATEWAY. The model id is `gateway.model` in
+`config/realtime-models.json`; the voice of each persona is in
+`lib/realtime/gateway-agent.ts`.
+
+- **Voices** are the model's built-in ones. The gateway uses Vercel's ElevenLabs
+  account, which can't open most of the voices cast for the ELEVENLABS row.
+- **A call ends after 10 minutes**, the model's session limit.
 
 ## Wiring the local KYUTAI provider (full-duplex, on-device)
 

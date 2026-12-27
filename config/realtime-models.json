@@ -16,5 +16,8 @@
   },
   "gemini": {
     "model": "gemini-4-live"
+  },
+  "gateway": {
+    "model": "elevenlabs/eleven-realtime-v1-mini"
   }
 }

@@ -13,7 +13,7 @@ import {
 import type { CSSProperties } from "react";
 import type { Lang } from "@/lib/lang";
 
-const FULL_DUPLEX_ENGINES = new Set<Provider["engine"]>(["openai-live", "fal", "moshi"]);
+const FULL_DUPLEX_ENGINES = new Set<Provider["engine"]>(["openai-live", "moshi"]);
 
 function turnValue(t: Translate, cascade: boolean, duplex: boolean): string {
   if (cascade) return "Silero VAD";

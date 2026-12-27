@@ -177,13 +177,12 @@ Searched NVIDIA/personaplex (10k★) issues, mu-hashmi/personaplex-mlx, and HF d
 - [#67](https://github.com/NVIDIA/personaplex/issues/67) asks about the negative-duration-silence trick used in training for barge-in simulation — useful background on why the model is so eager to yield (our mic-gate remains the right mitigation).
 - `kyutai/personaplex-rl-seamless` has **zero** HF discussions; nvidia/personaplex-7b-v1 discussions are unrelated (voice cloning, DOI, language requests).
 
-### fal.ai hosting (GPU reference environment) — engine implemented
+### fal.ai hosting (GPU reference environment) — retired
 
-Status: the Tsubaki **`fal` engine is built** (branch `fal/personaplex`): direct
-WS via `use-fal-session.ts` + `/api/fal/token` mint + per-persona
-`fal-agent.ts`, with a client-side `greeting-gate.ts` port of the MLX server's
-mic gate and `autoGainControl:false`. Needs `FAL_API_KEY` in fnox for live runs;
-see the README's "Wiring the fal.ai PersonaPlex provider" section.
+Status: **retired 2026-12-27.** Tsubaki had a hosted `fal` engine (the FAL.AI
+row) beside the local one; the Vercel AI Gateway row replaced it, and PersonaPlex
+now runs only locally. The code is in git history before that change. The notes
+below stay as a reference for the hosted endpoint.
 
 fal.ai officially hosts the model: [`fal-ai/personaplex/realtime`](https://fal.ai/models/fal-ai/personaplex/realtime) — a realtime **WebSocket** endpoint at `https://fal.run/fal-ai/personaplex/realtime`, $0.001/compute-second.
 
@@ -247,10 +246,10 @@ comparison table there.
 
 ## Tsubaki integration — full-duplex `moshi` engine (BUILT — 2026-07-13)
 
-Landed as the **KYUTAI** provider row (`engine: "moshi"`), verified live in-browser against the RL checkpoint (Aria greeted in-character, then followed up on its own — the RL model's backchannel behavior). As assessed: a direct-WebSocket engine like xAI, with one deviation from the original plan — **no browser Opus**. Instead the fork's server (branch `tsubaki-server`) gained a `?format=pcm` wire mode (raw PCM16 LE @ 24 kHz in the `0x01` frames, both directions), so the browser engine needs no codec at all and mirrors the fal engine almost verbatim:
+Landed as the **KYUTAI** provider row (`engine: "moshi"`), verified live in-browser against the RL checkpoint (Aria greeted in-character, then followed up on its own — the RL model's backchannel behavior). As assessed: a direct-WebSocket engine like xAI, with one deviation from the original plan — **no browser Opus**. Instead the fork's server (branch `tsubaki-server`) gained a `?format=pcm` wire mode (raw PCM16 LE @ 24 kHz in the `0x01` frames, both directions), so the browser engine needs no codec at all and mirrored the then fal engine almost verbatim:
 
 - `use-moshi-session.ts` implements the shared session surface; `moshi-agent.ts` resolves per-persona `voice_prompt`/`text_prompt` into the connect URL's query params (`ws://localhost:8998/api/chat`, override via `NEXT_PUBLIC_PERSONAPLEX_WS_URL`).
-- Persona conditioning (voice preset + role prompt) is shared with the fal engine via `personaplex-personas.ts` — an A/B between KYUTAI and FAL.AI varies only the serving stack.
+- Persona conditioning (voice preset + role prompt) lives in `personaplex-personas.ts`.
 - Full-duplex consequences as assessed: no user transcript, `interrupt()` only stops local playback, `callState` derives from output voicing (700 ms hold across pad gaps, 1.5 s quiet finalizes a transcript turn).
 - The greeting mic-gate runs **server-side** (our fork, on by default); the client keeps `autoGainControl:false`. Mute streams silence — the local model's steps are input-driven, so the mic clock must never stop.
 - Orchestration: `mise run personaplex-local` (kyutai RL by default; `PERSONAPLEX_HF_REPO` switches checkpoints) + `mise run dev`.

@@ -10,9 +10,7 @@ The **KYUTAI** provider row runs PersonaPlex fully on-device: the
 RL fine-tune (better turn-taking/backchanneling; non-commercial RL delta)
 served at q8 on Apple Silicon by the
 [personaplex-mlx fork](https://github.com/jessearmand/personaplex-mlx)
-(`tsubaki-server` branch, checkout at `~/Develop/personaplex-mlx`). Same model
-family and persona conditioning as the hosted FAL.AI row, so an A/B between
-them varies only the serving stack.
+(`tsubaki-server` branch, checkout at `~/Develop/personaplex-mlx`).
 
 ## Quick start
 
@@ -53,8 +51,7 @@ the fork's README for the full protocol.
   output-RMS-derived call state)
 - `lib/realtime/moshi-agent.ts` — WS URL construction from the persona
 - `lib/realtime/personaplex-personas.ts` — persona conditioning (voice preset
-  + role prompt), **shared with the fal engine** — edit personas here once for
-  both. Prompts must follow PersonaPlex's two template families (service /
+  + role prompt). Prompts must follow PersonaPlex's two template families (service /
   discussion); see the file header and docs/persona-architecture.md.
 
 ## Full-duplex rules (violations = broken audio)
@@ -65,8 +62,8 @@ the fork's README for the full protocol.
   chunks must flow continuously from the handshake on, or generation stalls.
   Mute streams **silence chunks**, never pauses sends.
 - **Greeting mic-gate is server-side**: the fork holds the mic input shut until
-  the opening greeting finishes (on by default), so unlike the fal engine there
-  is no client-side `GreetingGate`. `autoGainControl` stays off in the browser
+  the opening greeting finishes (on by default), so there
+  is no client-side gate. `autoGainControl` stays off in the browser
   regardless, so room tone isn't amplified into "speech" mid-conversation.
 - **No user-side transcript** (no ASR in the path); the agent transcript
   streams from text tokens (`0x02` frames).

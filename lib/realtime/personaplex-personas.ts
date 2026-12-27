@@ -1,7 +1,4 @@
-// Shared PersonaPlex persona conditioning — used by BOTH PersonaPlex engines
-// (fal.ai hosted `fal-agent.ts` and local MLX `moshi-agent.ts`), so a persona
-// sounds and behaves identically on either, and an A/B between them varies only
-// the serving stack.
+// PersonaPlex persona conditioning, for the local MLX engine (`moshi-agent.ts`).
 //
 // PersonaPlex (nvidia/personaplex-7b-v1 and the kyutai RL fine-tune) is
 // conditioned per SESSION, not per turn: a voice prompt (one of 18 presets)

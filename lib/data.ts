@@ -3,6 +3,7 @@
 
 import {
   ELEVENLABS_TTS_MODEL,
+  GATEWAY_REALTIME_MODEL,
   GEMINI_LIVE_MODEL,
   OPENAI_REALTIME_MODEL,
 } from "@/lib/realtime/realtime-model-config";
@@ -94,7 +95,15 @@ export interface Provider {
   exec: string;
   note: string;
   // Which real engine drives this row. Absent ⇒ the design's mock lifecycle.
-  engine?: "elevenlabs" | "xai" | "openai" | "openai-live" | "gemini" | "cascade" | "fal" | "moshi";
+  engine?:
+    | "elevenlabs"
+    | "xai"
+    | "openai"
+    | "openai-live"
+    | "gemini"
+    | "cascade"
+    | "gateway"
+    | "moshi";
   /** Japanese support level; absent ⇒ none. */
   ja?: JaSupport;
   /**
@@ -329,12 +338,15 @@ export const PROVIDERS: Provider[] = [
     search: "firecrawl",
   },
   {
-    id: "fal",
-    name: "FAL.AI",
-    model: "personaplex-7b",
+    id: "gateway",
+    name: "VERCEL",
+    // Without the maker's prefix: the column is narrow, and the note names ElevenLabs.
+    model: GATEWAY_REALTIME_MODEL.replace(/^.*\//, ""),
     exec: "remote",
-    note: "Full-duplex speech-to-speech (NVIDIA PersonaPlex). Listens while it speaks.",
-    engine: "fal",
+    note: "ElevenLabs speech-to-speech through Vercel AI Gateway. Fast, natural turn-taking.",
+    engine: "gateway",
+    search: "firecrawl",
+    ja: "prompt",
   },
   {
     id: "kyutai",
@@ -367,7 +379,7 @@ export const TRANSCRIPT_SCRIPT: TranscriptTurn[] = [
   { who: "user", text: "Walk me through what you can do." },
   {
     who: "agent",
-    text: "I can run a realtime voice session against seven providers — OpenAI, ElevenLabs, Google, xAI, Mistral, fal.ai and Kyutai. Mid-call I can interrupt, swap voices, and call tools. Where do you want to start?",
+    text: "I can run a realtime voice session against eight providers — OpenAI, ElevenLabs, Google, xAI, Mistral, Vercel and Kyutai. Mid-call I can interrupt, swap voices, and call tools. Where do you want to start?",
   },
   { who: "user", text: "Show me the persona library." },
   {

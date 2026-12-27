@@ -1,9 +1,8 @@
 // Local PersonaPlex (MLX) agent configuration — transport for the on-device
 // full-duplex engine served by personaplex-mlx's `local_web` at :8998
 // (launch it with `mise run personaplex-local`; kyutai RL checkpoint by
-// default). The persona conditioning (voice preset + role prompt) is SHARED
-// with the fal.ai engine via personaplex-personas.ts, so an A/B between the
-// two varies only the serving stack.
+// default). The persona conditioning (voice preset + role prompt) lives in
+// personaplex-personas.ts.
 //
 // Unlike the hosted engines there is no token route: the browser connects
 // straight to the local server. Session config rides the connect URL as query

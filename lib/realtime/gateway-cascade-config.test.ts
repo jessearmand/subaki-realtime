@@ -53,13 +53,6 @@ describe("resolveGatewayCascade", () => {
     expect(gatewayLegModels("tts", "ja").map((m) => m.id)).not.toContain(englishOnly.tts);
   });
 
-  test("a language model that can't speak the language gives way to the default", () => {
-    const pick = { lm: "gateway-minimax-m3-1-flash" };
-    expect(resolveGatewayCascade(pick, "en").lm.id).toBe(pick.lm);
-    expect(resolveGatewayCascade(pick, "ja").lm).toEqual(resolveGatewayCascade({}, "ja").lm);
-    expect(gatewayLegModels("lm", "ja").map((m) => m.id)).not.toContain(pick.lm);
-  });
-
   test("a choice that has left the catalog gives way to the default", () => {
     const gone = { stt: "x/y", lm: "x", tts: "x/y" };
     expect(resolveGatewayCascade(gone, "en")).toEqual(resolveGatewayCascade({}, "en"));

@@ -13,6 +13,7 @@ import { runWebSearch } from "@/lib/firecrawl/client";
 import { SEARCH_UNAVAILABLE, WEB_SEARCH_TOOL_NAME } from "@/lib/firecrawl/config";
 import { resolveElevenLabsAgentId } from "./elevenlabs-agent";
 import { mintElevenLabsToken } from "./elevenlabs-token";
+import { useCallClock } from "./use-call-clock";
 import { useXaiSession } from "./use-xai-session";
 import { useOpenaiSession } from "./use-openai-session";
 import { useOpenaiLiveSession } from "./use-openai-live-session";
@@ -31,7 +32,7 @@ const LAST = TRANSCRIPT_SCRIPT.length - 1;
 
 /** An earlier call's turns, shown above the new call's while it is being continued. */
 function priorTurns(resume: ConversationDetail): SessionTurn[] {
-  return resume.transcript.map((t, i) => ({ id: `h${i}`, who: t.who, text: t.text }));
+  return resume.transcript.map((t, i) => ({ id: `h${i}`, who: t.who, text: t.text, prior: true }));
 }
 
 function mockCaption(state: CallState): string {
@@ -121,7 +122,6 @@ export function useRealtimeSession({
     isReal ? "press CALL to begin" : mockCaption("listening"),
   );
   const [muted, setMuted] = useState(false);
-  const [elapsed, setElapsed] = useState(0);
 
   const stateRef = useRef(callState);
   stateRef.current = callState;
@@ -260,15 +260,11 @@ export function useRealtimeSession({
     setCaption(mockCaption(callState));
   }, [isReal, callState]);
 
-  // Elapsed ticker (all engines) — keyed off whichever engine owns the call.
-  useEffect(() => {
-    if (activeCallState === "idle" || activeCallState === "ended") {
-      setElapsed(0);
-      return;
-    }
-    const t = setInterval(() => setElapsed((e) => e + 1), 1000);
-    return () => clearInterval(t);
-  }, [activeCallState]);
+  // Call clock and turn times (all engines), for whichever engine owns the call.
+  const { elapsed, turns: timedTurns } = useCallClock(
+    activeCallState,
+    custom ? custom.turns : turns,
+  );
 
   // Push mute into the active real engine. ElevenLabs only accepts setMuted once
   // connected (it throws "No active conversation" before startSession()); xAI
@@ -502,7 +498,7 @@ export function useRealtimeSession({
   return useMemo<SessionApi>(
     () => ({
       callState: activeCallState,
-      turns: custom ? custom.turns : turns,
+      turns: timedTurns,
       caption: custom ? custom.caption : caption,
       muted,
       elapsed,
@@ -522,7 +518,7 @@ export function useRealtimeSession({
     [
       activeCallState,
       custom,
-      turns,
+      timedTurns,
       caption,
       muted,
       elapsed,

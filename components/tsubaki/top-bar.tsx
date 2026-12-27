@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { MenuGlyph } from "./glyphs";
 import { useT } from "./i18n-context";
-import { isLive, type CallState } from "@/lib/realtime/types";
+import { isLive, sessionStatusKey, type CallState } from "@/lib/realtime/types";
 
 export function TopBar({
   compact,
@@ -28,9 +28,7 @@ export function TopBar({
     : "--:--:--";
 
   const live = isLive(callState);
-  const sessionLabel = t(
-    live ? "status.live" : callState === "ended" ? "status.ended" : "status.idle",
-  );
+  const sessionLabel = t(sessionStatusKey(callState));
   const micLabel = t(live ? "status.on" : "status.off");
 
   return (

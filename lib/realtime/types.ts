@@ -12,6 +12,10 @@ export interface SessionTurn {
   who: "agent" | "user";
   text: string;
   live?: boolean;
+  /** From the earlier call this one continues, so it has no time in this call. */
+  prior?: boolean;
+  /** Seconds into the call when the turn appeared. Set by useCallClock, not by engines. */
+  at?: number;
 }
 
 // The unified surface every provider exposes to the UI. The UI never talks to a
@@ -48,6 +52,24 @@ export interface SessionApi {
 
 export function isLive(s: CallState): boolean {
   return s !== "idle" && s !== "ended";
+}
+
+/**
+ * Whether the user's turn is held until SEND. That is only so in push-to-talk:
+ * otherwise silence ends the turn too and SEND is just a shortcut, so nothing
+ * should say the turn is held.
+ */
+export function isManualTurn(
+  session: Pick<SessionApi, "canSendTurn" | "sendTurnEnabled">,
+  pushToTalk: boolean,
+): boolean {
+  return pushToTalk && session.canSendTurn && session.sendTurnEnabled;
+}
+
+/** UI string key for the LIVE / ENDED / IDLE label. */
+export function sessionStatusKey(s: CallState): string {
+  if (isLive(s)) return "status.live";
+  return s === "ended" ? "status.ended" : "status.idle";
 }
 
 // CallState → ElevenLabs WebGL Orb agentState.

@@ -1,0 +1,66 @@
+# Docker Sandboxes (sbx) environment: a cloud runtime for this repo, driven from
+# the local machine over SSH (`sbx --cloud setup ssh`, then `ssh sbx_<ID>@sbx_cloud`)
+# or `sbx --cloud exec`. The `shell` agent runs no coding agent inside.
+# Experimental sbx feature: https://docs.docker.com/ai/sandboxes/cloud/environment-files/
+#
+#   sbx --cloud env plan ./cloud.sbxenv.yaml
+#   sbx --cloud env run --ttl 2h --on-timeout stop ./cloud.sbxenv.yaml
+#   sbx --cloud env rm ./cloud.sbxenv.yaml
+#
+# Cloud sandboxes have no host mount: postCreate (run on this machine, on create
+# only) clones the repo inside the sandbox and installs bun + dependencies there.
+# Tests, lint, types and build need no keys. fnox and the macOS keychain are not
+# available inside; provider keys come from sbx secrets scoped to the sandbox
+# name, which the egress proxy puts into the request header (the sandbox never
+# holds the key). Store them before creating the sandbox:
+#   sbx --cloud secret set google|xai|openai|mistral --sandbox "<name>"   (built-in services)
+#   sbx --cloud secret set-custom --sandbox "<name>" --host api.elevenlabs.io \
+#     --env ELEVENLABS_API_KEY --header xi-api-key --format '%s' --value-stdin
+#   sbx --cloud secret set-custom --sandbox "<name>" --host api.firecrawl.dev \
+#     --env FIRECRAWL_API_KEY --value-stdin
+# Vercel AI Gateway: the key is in fnox, so it goes from there to sbx unseen:
+#   fnox exec -- sh -c 'printf %s "$AI_GATEWAY_API_KEY" |
+#     sbx --cloud secret set-custom --sandbox "<name>" --host ai-gateway.vercel.sh \
+#     --env AI_GATEWAY_API_KEY --value-stdin'
+# The app only checks that each key variable is non-empty, and ssh sessions don't
+# get the variables sbx sets, so start the server with stand-in values, e.g.
+#   XAI_API_KEY=proxy OPENAI_API_KEY=proxy ... bun run dev
+# To let the agent push branches, store a GitHub token before creating:
+#   sbx --cloud secret set github --sandbox "<name>"
+schemaVersion: "1"
+name: "${{ env.args.name }}"
+agent: shell
+
+args:
+  name:
+    default: tsubaki
+    description: Cloud sandbox name (also the --sandbox scope for secrets)
+  ref:
+    default: main
+    description: Branch to check out
+  bun:
+    default: "1.5.0"
+    description: Bun version installed in the sandbox
+
+env:
+  REPO_DIR: /home/agent/workspace/realtime-persona
+
+sandboxOptions:
+  cpus: 4
+  memory: 8g
+
+lifecycle:
+  postCreate:
+    - name: Install bun, clone the repo and install dependencies
+      timeout: 10m
+      command: >-
+        sbx --cloud exec "$SBX_SANDBOX_NAME" bash -lc
+        'set -e;
+        command -v rg >/dev/null || { sudo apt-get update && sudo apt-get install -y ripgrep; };
+        curl -fsSL https://bun.sh/install | bash -s "bun-v${{ env.args.bun }}";
+        grep -q ".bun/bin" ~/.bashrc || echo "export PATH=\$HOME/.bun/bin:\$PATH" >> ~/.bashrc;
+        export PATH=$HOME/.bun/bin:$PATH;
+        test -d /home/agent/workspace/realtime-persona/.git ||
+        git clone --branch "${{ env.args.ref }}" https://github.com/jessearmand/subaki-realtime.git /home/agent/workspace/realtime-persona;
+        cd /home/agent/workspace/realtime-persona;
+        bun install --frozen-lockfile'

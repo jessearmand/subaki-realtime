@@ -88,5 +88,7 @@ tests.json
 # Cloudflare tunnel config with this machine's tunnel id (copy of config/cloudflared.example.yml)
 config/cloudflared.yml
 
-# Wrangler working files
+# Asleep page Worker: its own packages, cf and Wrangler working files
+/workers/*/node_modules
+.cloudflare/
 .wrangler/

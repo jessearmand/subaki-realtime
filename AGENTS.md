@@ -59,6 +59,8 @@ With `cloudflared` stopped, nothing on the Mac can answer, so a Worker on the `t
 - `gate.ts` passes everything through and replaces only **page loads** that come back as **530** (Cloudflare error 1033, no tunnel) with `page.html`, status 503. API calls keep the 530. A 502 means the tunnel is up and the app isn't; it passes through.
 - `/_awake` belongs to the Worker (don't add an app route there). It probes the app's `/`, so it says awake only once the app answers, not merely the tunnel.
 - Access runs **before** the Worker, so signed-out visitors get the login page first, and an expired sign-in answers `/_awake` with 401.
+- Deployed with Cloudflare's **`cf` CLI**, configured in `cloudflare.config.ts`; don't add a `wrangler.jsonc`. `wrangler` is still a dev dependency because `cf` bundles through it. `cf` runs on Node 22.18+, not Bun.
+- It is its own package with its own `bun.lock`, not a Bun workspace: `cf` reads the `package.json` beside its config, and a workspace would switch the whole app to Bun's isolated `node_modules` layout. The root `tsc` skips `cloudflare.config.ts`, whose types live in that package; `cf build` validates it.
 - `page.html` is one file and loads nothing from our own host. Its copy is not in `lib/i18n.ts`: each text sits there in both languages, and the changing ones in `SAID`. It starts in the browser's language, because the app doesn't store its own.
 - *Local check:* open `page.html` from disk for the look. After a deploy, stop `mise run serve` and reload the site: the bud shows. Start it again and she opens by herself within 30 s.
 

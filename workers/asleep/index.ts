@@ -1,5 +1,5 @@
 import { handle } from "./gate";
-// Wrangler bundles .html as text; Bun's types call it an HTMLBundle.
+// cf (through Wrangler) bundles .html as text; Bun's types call it an HTMLBundle.
 import page from "./page.html";
 
 export default {

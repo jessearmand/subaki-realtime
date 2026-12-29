@@ -85,8 +85,8 @@ One-time setup:
 asleep, as a closed camellia bud. The page asks `/_awake` every 30 s (or when
 you knock) and opens the console once the app answers. Access still comes
 first, so a signed-out visitor signs in before seeing it. Deploy it with
-`mise run asleep-deploy` (`bunx wrangler@4 login` once); to look at the page
-alone, open `workers/asleep/page.html` in a browser.
+`mise run asleep-deploy` (Node 22.18+, and `bunx cf auth login` once); to look
+at the page alone, open `workers/asleep/page.html` in a browser.
 
 **Keys.** Settings → PROVIDER KEYS saves your own API keys, sealed with
 AES-256-GCM under `TSUBAKI_MASTER_KEY` on the Archil disk (`lib/keys/`). The

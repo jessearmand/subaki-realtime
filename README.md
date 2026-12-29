@@ -79,6 +79,15 @@ One-time setup:
    it gives your account its visitor id, and every device you sign in on then
    shows the same calls and memories.
 
+**While the tunnel is down.** `workers/asleep` is a Cloudflare Worker on
+`tsubaki.kikaigo.dev/*`. It passes every request on to the tunnel, and when no
+`cloudflared` is connected it answers page loads with its own page: Tsubaki
+asleep, as a closed camellia bud. The page asks `/_awake` every 30 s (or when
+you knock) and opens the console once the app answers. Access still comes
+first, so a signed-out visitor signs in before seeing it. Deploy it with
+`mise run asleep-deploy` (`bunx wrangler@4 login` once); to look at the page
+alone, open `workers/asleep/page.html` in a browser.
+
 **Keys.** Settings → PROVIDER KEYS saves your own API keys, sealed with
 AES-256-GCM under `TSUBAKI_MASTER_KEY` on the Archil disk (`lib/keys/`). The
 page only ever sees each key's state. A route uses your own key first; only
@@ -450,6 +459,7 @@ config/lm-models.json      cascade LM catalog (backends + models + default) — 
 config/voice-models.json   cascade TTS/STT catalog (cloud/local backends + persona voice map)
 config/realtime-models.json  fixed model ids (OpenAI session + mint, ElevenLabs agents' TTS per language, UI labels) — edit to bump
 scripts/mistral-stt-proxy.ts  standalone bun WS proxy: browser ↔ Mistral realtime STT (adds Bearer header)
+workers/asleep/            Cloudflare Worker: the asleep page while the tunnel is down
 components/ui/             ElevenLabs + shadcn components (copied, editable)
 components/tsubaki/   app-shell (client boundary), top-bar, nav, the five views,
                            orb-visualizer (hybrid), custom-orb, bars, tools-button,

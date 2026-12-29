@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="en" data-her="asleep">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#12305A" />
+    <meta name="robots" content="noindex" />
+    <title>Tsubaki is asleep</title>
+    <!-- Served while the app is unreachable, so nothing here may come from our own host. -->
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2312305A'/%3E%3Cpath d='M16 4C18 10 25 13 25 20a9 8 0 0 1-18 0C7 13 14 10 16 4Z' fill='none' stroke='%23EAF0F2' stroke-width='2'/%3E%3Ccircle cx='16' cy='22' r='3' fill='%23C21F3A'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Zen+Antique&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --night: #12305a;
+        --paper: #eaf0f2;
+        --mist: #b9c9d6;
+        --line: #a9bdcd;
+        --serif: "Zen Antique", "Hiragino Mincho ProN", "Yu Mincho", serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--night);
+        color: var(--paper);
+        font:
+          17px/1.6 "Zen Kaku Gothic New",
+          "Hiragino Sans",
+          "Yu Gothic",
+          sans-serif;
+      }
+      /* Every text is written in both languages; <html lang> picks one. */
+      html[lang="en"] .t[lang="ja"],
+      html[lang="ja"] .t[lang="en"],
+      html[data-her="asleep"] .when-awake,
+      html[data-her="awake"] .when-asleep {
+        display: none;
+      }
+      html[lang="ja"] {
+        line-break: strict;
+      }
+      main {
+        position: relative;
+        overflow: hidden;
+        min-height: 100vh;
+        min-height: 100svh;
+        padding: 44px 48px 64px;
+        display: grid;
+        grid-template: "brand lang" auto "panel bud" minmax(0, 1fr) / minmax(0, 460px) minmax(
+            0,
+            1fr
+          );
+        gap: 40px 56px;
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .brand,
+      .langs,
+      .panel {
+        position: relative;
+      }
+      .brand {
+        grid-area: brand;
+        justify-self: start;
+        align-self: center;
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        font: 24px/1.2 var(--serif);
+      }
+      .brand [lang="ja"] {
+        font-size: 20px;
+      }
+      .langs {
+        grid-area: lang;
+        justify-self: end;
+        align-self: start;
+        display: flex;
+      }
+      .bud {
+        grid-area: bud;
+        min-height: 200px;
+      }
+      .panel {
+        grid-area: panel;
+        align-self: end;
+        display: flex;
+        gap: 24px;
+      }
+      .name {
+        writing-mode: vertical-rl;
+        font: 46px/1.1 var(--serif);
+        white-space: nowrap;
+      }
+      .words {
+        flex: 1;
+        min-width: 0;
+        /* Waking swaps the text; the sand around it shouldn't jump. */
+        min-height: 200px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 14px;
+      }
+      h1,
+      p {
+        margin: 0;
+        text-wrap: pretty;
+      }
+      h1 {
+        font: 36px/1.2 var(--serif);
+        text-wrap: balance;
+      }
+      html[lang="ja"] h1 {
+        font-size: 32px;
+        line-height: 1.35;
+        word-break: auto-phrase;
+      }
+      .ask {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 16px;
+        margin-top: 4px;
+      }
+      #answer {
+        color: var(--mist);
+      }
+      button {
+        border-radius: 0;
+        background: var(--night);
+        color: var(--paper);
+        font: inherit;
+        cursor: pointer;
+      }
+      #knock {
+        min-height: 48px;
+        padding: 0 22px;
+        border: 1.5px solid var(--line);
+        font-weight: 700;
+      }
+      .langs button {
+        min-width: 44px;
+        min-height: 44px;
+        padding: 0 12px;
+        border: 0;
+        color: var(--mist);
+        font-size: 15px;
+      }
+      .langs button[aria-pressed="true"] {
+        color: var(--paper);
+        text-decoration: underline;
+        text-underline-offset: 6px;
+      }
+      button:hover {
+        background: var(--paper);
+        color: var(--night);
+      }
+      .langs button:hover {
+        color: var(--night);
+      }
+      button:focus-visible {
+        outline: 2px solid var(--paper);
+        outline-offset: 4px;
+      }
+      @media (max-height: 500px) {
+        main {
+          padding-block: 20px 28px;
+          row-gap: 24px;
+        }
+      }
+      @media (max-width: 899px) and (max-aspect-ratio: 1/1) {
+        main {
+          padding: 24px 24px 40px;
+          grid-template:
+            "brand lang" auto "bud bud" minmax(300px, 1fr)
+            "panel panel" auto / 1fr auto;
+          gap: 24px;
+        }
+        .name {
+          font-size: 40px;
+        }
+        h1 {
+          font-size: 30px;
+        }
+        html[lang="ja"] h1 {
+          font-size: 26px;
+        }
+        .panel {
+          gap: 18px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <canvas aria-hidden="true"></canvas>
+      <div class="brand"><span>kikaigo</span><span lang="ja">機械語</span></div>
+      <div class="langs" role="group" aria-label="Language / 言語">
+        <button type="button" lang="en" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" lang="ja" data-lang="ja" aria-pressed="false">日本語</button>
+      </div>
+      <div class="bud"></div>
+      <div class="panel">
+        <div class="name" lang="ja">古椿</div>
+        <div class="words">
+          <h1 class="when-asleep">
+            <span class="t" lang="en">Tsubaki is asleep</span>
+            <span class="t" lang="ja">椿は眠っています</span>
+          </h1>
+          <p class="when-asleep">
+            <span class="t" lang="en"
+              >Her machine is resting, so she can’t hear you. Stay a while and you may see her
+              open.</span
+            >
+            <span class="t" lang="ja"
+              >機械が休んでいるので、声はまだ届きません。しばらくここにいると、花のひらくところが見られるかもしれません。</span
+            >
+          </p>
+          <h1 class="when-awake">
+            <span class="t" lang="en">Tsubaki is awake</span>
+            <span class="t" lang="ja">椿が目を覚ましました</span>
+          </h1>
+          <p class="when-awake">
+            <span class="t" lang="en">Taking you to her.</span>
+            <span class="t" lang="ja">椿のもとへご案内します。</span>
+          </p>
+          <div class="ask when-asleep">
+            <button type="button" id="knock">
+              <span class="t" lang="en">Knock</span>
+              <span class="t" lang="ja">戸をたたく</span>
+            </button>
+            <span id="answer" role="status"></span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const $ = (selector) => document.querySelector(selector);
+        const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+        // ── Language ────────────────────────────────────────────────────────
+        const SAID = {
+          en: {
+            asleep: "Tsubaki is asleep",
+            awake: "Tsubaki is awake",
+            listening: "Listening…",
+            silent: "No answer yet.",
+          },
+          ja: {
+            asleep: "椿は眠っています",
+            awake: "椿が目を覚ましました",
+            listening: "耳を澄ませています…",
+            silent: "まだ返事がありません。",
+          },
+        };
+        let answer = "";
+        function say() {
+          const said = SAID[root.lang];
+          document.title = said[root.dataset.her];
+          $("#answer").textContent = answer && said[answer];
+          for (const b of document.querySelectorAll("[data-lang]")) {
+            b.setAttribute("aria-pressed", String(b.dataset.lang === root.lang));
+          }
+        }
+        function speak(lang) {
+          root.lang = lang;
+          say();
+        }
+        for (const b of document.querySelectorAll("[data-lang]")) {
+          b.addEventListener("click", () => speak(b.dataset.lang));
+        }
+        speak(navigator.language.toLowerCase().startsWith("ja") ? "ja" : "en");
+
+        // ── Is she awake? ───────────────────────────────────────────────────
+        const LOOK_EVERY = 30_000;
+        const BLOOM = 2600;
+        let looking = false;
+        let pulse = -10; // when she was last knocked for, in seconds
+        const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+        async function look() {
+          try {
+            const res = await fetch("/_awake", {
+              cache: "no-store",
+              // Makes Access answer an expired sign-in with 401 instead of a redirect.
+              headers: { "X-Requested-With": "XMLHttpRequest" },
+              signal: AbortSignal.timeout(8000),
+            });
+            if (res.status === 401) return "signed-out";
+            return res.ok && (await res.json()).awake === true ? "awake" : "asleep";
+          } catch {
+            return "asleep";
+          }
+        }
+        async function ask(knocked) {
+          if (looking || root.dataset.her === "awake") return;
+          looking = true;
+          if (knocked) {
+            pulse = performance.now() / 1000;
+            answer = "listening";
+            say();
+          }
+          const [state] = await Promise.all([look(), knocked && wait(1200)]);
+          looking = false;
+          if (state === "awake") {
+            pulse = performance.now() / 1000;
+            root.dataset.her = "awake";
+            say();
+            draw();
+            await wait(BLOOM);
+            location.reload();
+          } else if (state === "signed-out" && knocked) {
+            location.reload(); // to the sign-in page
+          } else if (knocked) {
+            answer = "silent";
+            say();
+          }
+        }
+        $("#knock").addEventListener("click", () => ask(true));
+        setInterval(() => document.hidden || ask(false), LOOK_EVERY);
+        document.addEventListener("visibilitychange", () => document.hidden || ask(false));
+
+        // ── The garden: sand raked around a closed bud ──────────────────────
+        const TAU = 2 * Math.PI;
+        const UP = Math.PI / 2;
+        const mix = (a, b, k) => a + (b - a) * k;
+        const tint = (a, b, k) => `rgb(${a.map((v, i) => Math.round(mix(v, b[i], k)))})`;
+        const lobe = (a, at, w) => {
+          const d = Math.atan2(Math.sin(a - at), Math.cos(a - at));
+          return Math.exp(-(d * d) / (w * w));
+        };
+        // Silhouettes: radius by angle.
+        const BUD = (a) => 0.56 + 0.34 * lobe(a, UP, 0.42) + 0.07 * lobe(a, -UP, 0.7);
+        const FLOWER = (a) => 0.8 + 0.3 * Math.abs(Math.cos(2.5 * (a - UP))) ** 0.55;
+
+        const NIGHT = [18, 48, 90];
+        const RED = [194, 31, 58];
+        const RAKE = 11; // px between lines
+        const MERGE = 13; // how softly lines of neighbouring shapes join
+        const FRAME = 33; // ms
+        const canvas = $("canvas");
+        const ctx = canvas.getContext("2d");
+        let size, bud, sand;
+        let open = 0;
+
+        const boxOf = (el) => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight];
+
+        function measure() {
+          const w = canvas.offsetWidth;
+          const h = canvas.offsetHeight;
+          const dpr = Math.min(2, devicePixelRatio || 1);
+          size = { w, h, dpr };
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+          const [x, y, bw, bh] = boxOf($(".bud"));
+          const r = Math.min(170, bw * 0.3, bh * 0.36);
+          bud = { x: x + bw / 2, y: y + bh / 2 + r * 0.12, r };
+          const boxes = [".brand", ".langs", ".panel"].map((s) => boxOf($(s)));
+          // Coarser cells on huge screens keep a frame affordable.
+          const g = Math.max(6, Math.sqrt((w * h) / 45_000));
+          sand = { g, asleep: rake(BUD, boxes, g), awake: rake(FLOWER, boxes, g) };
+          draw();
+        }
+
+        // Distance to the nearest shape at every grid point, smoothly merged.
+        function rake(shape, boxes, g) {
+          const nx = Math.ceil(size.w / g) + 1;
+          const ny = Math.ceil(size.h / g) + 1;
+          const near = new Float32Array(nx * ny); // to anything
+          const toHer = new Float32Array(nx * ny);
+          const hers = new Float32Array(nx * ny); // how much of the point belongs to her
+          for (let j = 0, q = 0; j < ny; j++) {
+            for (let i = 0; i < nx; i++, q++) {
+              const x = i * g;
+              const y = j * g;
+              const r = Math.hypot(x - bud.x, y - bud.y);
+              const fade = r > bud.r ? Math.exp(-(r - bud.r) / (bud.r * 1.5)) : 1;
+              const d = r / (1 + (shape(Math.atan2(bud.y - y, x - bud.x)) - 1) * fade) - bud.r;
+              const e = Math.exp(-d / MERGE);
+              let sum = e;
+              for (const [bx, by, bw, bh] of boxes) {
+                const dx = Math.max(bx - x, x - bx - bw);
+                const dy = Math.max(by - y, y - by - bh);
+                const out = Math.hypot(Math.max(0, dx), Math.max(0, dy));
+                sum += Math.exp(-((out || Math.max(dx, dy)) - 14) / MERGE);
+              }
+              const all = sum > 0 ? -MERGE * Math.log(sum) : 900;
+              const drift = 9 * Math.sin(x * 0.011 + 1) * Math.cos(y * 0.013);
+              near[q] = all + Math.min(1, Math.max(0, all / 60)) * drift;
+              toHer[q] = d;
+              hers[q] = sum > 0 ? e / sum : 0;
+            }
+          }
+          return { nx, ny, near, toHer, hers, now: new Float32Array(nx * ny) };
+        }
+
+        function drawSand(t, live) {
+          const { g, asleep: a, awake: b } = sand;
+          const { nx, ny, now } = a;
+          const knock = live * 7 * Math.exp(-Math.max(0, t - pulse) / 1.6);
+          for (let q = 0; q < now.length; q++) {
+            const d = mix(a.toHer[q], b.toHer[q], open);
+            const mine = mix(a.hers[q], b.hers[q], open);
+            let v = mix(a.near[q], b.near[q], open);
+            if (live && mine > 0.004) {
+              const far = Math.max(0, d);
+              // One slow breath, in time with the ember.
+              v += mine * 5 * Math.sin(t * 0.9 - far / 90) * Math.exp(-far / 220);
+              v += mine * knock * Math.sin(d / 15 - t * 3.2) * Math.exp(-far / 130);
+            }
+            now[q] = v;
+          }
+          const thin = new Path2D();
+          const bold = new Path2D();
+          const warm = new Path2D();
+          for (let j = 0; j < ny - 1; j++) {
+            for (let i = 0; i < nx - 1; i++) {
+              const q = j * nx + i;
+              const tl = now[q],
+                tr = now[q + 1],
+                br = now[q + nx + 1],
+                bl = now[q + nx];
+              const hi = Math.max(tl, tr, br, bl);
+              const x = i * g;
+              const y = j * g;
+              for (
+                let n = Math.max(0, Math.ceil((Math.min(tl, tr, br, bl) - 8) / RAKE));
+                n * RAKE + 8 < hi;
+                n++
+              ) {
+                const L = n * RAKE + 8;
+                const p = [];
+                if (tl < L !== tr < L) p.push(x + (g * (L - tl)) / (tr - tl), y);
+                if (tr < L !== br < L) p.push(x + g, y + (g * (L - tr)) / (br - tr));
+                if (bl < L !== br < L) p.push(x + (g * (L - bl)) / (br - bl), y + g);
+                if (tl < L !== bl < L) p.push(x, y + (g * (L - tl)) / (bl - tl));
+                const path =
+                  open > 0 && a.hers[q] > 0.5 && a.toHer[q] < 260 * open
+                    ? warm
+                    : n % 4
+                      ? thin
+                      : bold;
+                for (let k = 0; k + 3 < p.length; k += 4) {
+                  path.moveTo(p[k], p[k + 1]);
+                  path.lineTo(p[k + 2], p[k + 3]);
+                }
+              }
+            }
+          }
+          ctx.lineCap = "round";
+          for (const [path, color, width] of [
+            [thin, "#6F8CAA", 1],
+            [bold, "#A9BDCD", 1.3],
+            [warm, "#F08A98", 1.3],
+          ]) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = width;
+            ctx.stroke(path);
+          }
+        }
+
+        // Closed, with one ember left inside; open, a red camellia.
+        function drawHer(t, live) {
+          const ember = 0.7 + live * 0.3 * Math.sin(t * 0.9);
+          const breath = 1 + live * 0.018 * Math.sin(t * 0.9);
+          [1, 0.66, 0.33].forEach((scale, k) => {
+            const drop = (1 - scale) * 0.52 * bud.r * (1 - open); // petals nest from the stem up
+            ctx.beginPath();
+            for (let i = 0; i < 200; i++) {
+              const a = (i / 200) * TAU;
+              const r = mix(BUD(a), FLOWER(a), open) * bud.r * scale * breath;
+              ctx.lineTo(bud.x + r * Math.cos(a), bud.y + drop - r * Math.sin(a));
+            }
+            ctx.closePath();
+            if (k !== 1) {
+              ctx.fillStyle = tint(NIGHT, RED, k ? Math.max(open, ember) : open);
+              ctx.fill();
+            }
+            ctx.strokeStyle = tint([234, 240, 242], [255, 217, 221], open);
+            ctx.lineWidth = k ? 1.4 : 2;
+            ctx.stroke();
+          });
+        }
+
+        function draw() {
+          const live = calm.matches ? 0 : 1;
+          const goal = root.dataset.her === "awake" ? 1 : 0;
+          open = live && Math.abs(goal - open) > 0.004 ? mix(open, goal, 0.07) : goal;
+          const t = performance.now() / 1000;
+          ctx.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
+          ctx.clearRect(0, 0, size.w, size.h);
+          drawSand(t, live);
+          drawHer(t, live);
+        }
+
+        let last = 0;
+        function tick(now) {
+          if (calm.matches) return;
+          if (now - last >= FRAME) {
+            last = now;
+            draw();
+          }
+          requestAnimationFrame(tick);
+        }
+        calm.addEventListener("change", () => (draw(), requestAnimationFrame(tick)));
+        // Text height moves with the language and the web fonts, and the sand follows it.
+        const watch = new ResizeObserver(measure);
+        for (const s of ["main", ".brand", ".langs", ".panel"]) watch.observe($(s));
+        measure();
+        requestAnimationFrame(tick);
+      })();
+    </script>
+  </body>
+</html>

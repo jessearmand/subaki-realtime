@@ -18,7 +18,7 @@ It runs as `next dev` on localhost, and as a production build on the maintainer'
 - `bun install` · `bun run dev` (localhost:3000) · `bun run build`
 - Lint/format are **oxc, not eslint/prettier**: `bun run lint` (oxlint) · `bun run fmt` (oxfmt write) · `bun run fmt:check`
 - Types: `bunx tsc --noEmit`
-- Tests: `bun run test` (`bun test lib`, Bun's built-in runner; `@types/bun` types `bun:test`). Tests sit next to their module as `*.test.ts` and fake their stores with `mock.module`, so they run offline without keys. `history.test.ts` walks the merged history list page by page.
+- Tests: `bun run test` (`bun test lib workers`, Bun's built-in runner; `@types/bun` types `bun:test`). Tests sit next to their module as `*.test.ts` and fake their stores with `mock.module`, so they run offline without keys. `history.test.ts` walks the merged history list page by page.
 - Gates, in order, before declaring done: `bunx tsc --noEmit` → `bun run test` → `bun run lint` → `bun run fmt:check` → `bun run build`. In a fresh checkout run `bun install` first; without `node_modules`, tsc fails with hundreds of misleading "cannot find module" errors.
 - oxlint ignores `components/ui` and `scripts` (`.oxlintrc.json`); oxfmt ignores `*.md`, YAML, `package.json` and `fnox.toml` (`.oxfmtrc.json`).
 - Phones can open `next dev` through `tailscale serve` (`*.ts.net`) or Bonjour (`*.local`): `allowedDevOrigins` in `next.config.ts` lets those hosts load the dev scripts. Without it the page never hydrates and shows the desktop layout squeezed to phone width. Another host needs adding there, and a config change needs a dev-server restart.
@@ -51,6 +51,16 @@ Secrets live in **fnox** (`fnox.toml`, OS keychain-backed): `ELEVENLABS_API_KEY`
 - **Testing an expired sign-in:** `mise run access-sim` runs `next dev` (keys from fnox) behind `scripts/access-sim/edge.ts`, a stand-in for the Access edge, at http://localhost:3290. `mise run access-sim-expire` (or `-- <seconds>` for later) expires the sign-in. From then on the app's own requests (`X-Requested-With`) get Access's 401 and everything else the redirect to a login page on another origin, as the live edge answers; a WebSocket already open stays open, as it does there. The login page, or `mise run access-sim-restore`, signs in again. It never touches Cloudflare.
   - *Local check on the real edge:* in a signed-in browser, delete the `CF_Authorization` cookie for the host in DevTools; the next request is treated as expired. `cf zero-trust access users revoke` also expires a real login, but signs the user out of every Access app and blocks a new login for up to a minute.
 - **ElevenLabs calls start from a token** (`POST /api/elevenlabs/token` → `startSession({ conversationToken, userId })`). `scripts/elevenlabs/require-auth.ts --apply` turns on `enable_auth` for every agent; after that an agent id alone opens nothing. With no ElevenLabs key on the server, the browser falls back to the agent id, which only a public agent accepts.
+
+### Asleep page (`workers/asleep/`)
+
+With `cloudflared` stopped, nothing on the Mac can answer, so a Worker on the `tsubaki.kikaigo.dev/*` route does. It is separate from the Next app and deployed on its own: `mise run asleep-deploy`.
+
+- `gate.ts` passes everything through and replaces only **page loads** that come back as **530** (Cloudflare error 1033, no tunnel) with `page.html`, status 503. API calls keep the 530. A 502 means the tunnel is up and the app isn't; it passes through.
+- `/_awake` belongs to the Worker (don't add an app route there). It probes the app's `/`, so it says awake only once the app answers, not merely the tunnel.
+- Access runs **before** the Worker, so signed-out visitors get the login page first, and an expired sign-in answers `/_awake` with 401.
+- `page.html` is one file and loads nothing from our own host. Its copy is not in `lib/i18n.ts`: each text sits there in both languages, and the changing ones in `SAID`. It starts in the browser's language, because the app doesn't store its own.
+- *Local check:* open `page.html` from disk for the look. After a deploy, stop `mise run serve` and reload the site: the bud shows. Start it again and she opens by herself within 30 s.
 
 ## Architecture
 

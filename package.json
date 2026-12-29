@@ -11,7 +11,7 @@
     "lint:github": "oxlint --format=github",
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",
-    "test": "bun test lib"
+    "test": "bun test lib workers"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

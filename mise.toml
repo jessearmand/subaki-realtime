@@ -44,6 +44,11 @@ trap 'kill $(jobs -p) 2>/dev/null' EXIT INT TERM
 cloudflared tunnel --config config/cloudflared.yml run tsubaki
 """
 
+[tasks.asleep-deploy]
+description = "Deploy the Worker that shows the asleep page while the tunnel is down (workers/asleep)"
+# Needs `bunx wrangler@4 login` once, on the account that holds kikaigo.dev.
+run = "bunx wrangler@4 deploy --config workers/asleep/wrangler.jsonc"
+
 [tasks.access-sim]
 description = "Test an expired sign-in: next dev behind a stand-in for Cloudflare Access; open http://localhost:3290"
 # scripts/access-sim/edge.ts answers like the real Access edge once the sign-in

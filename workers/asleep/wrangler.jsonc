@@ -1,0 +1,12 @@
+{
+  // The Worker in front of tsubaki.kikaigo.dev. It passes every request on to the
+  // tunnel and serves page.html when no cloudflared is connected.
+  // Deploy: mise run asleep-deploy
+  "name": "tsubaki-asleep",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "tsubaki.kikaigo.dev/*", "zone_name": "kikaigo.dev" }],
+  // Reachable only through the route, so always behind Cloudflare Access.
+  "workers_dev": false,
+  "preview_urls": false,
+}

@@ -1,4 +1,5 @@
-// What the Worker answers. It sees only requests Cloudflare Access let through.
+// What the Worker answers. It sees only requests Cloudflare Access let through,
+// and those another Worker sends through a service binding.
 
 /** Asked by page.html; answered here, never by the app. */
 export const AWAKE_PATH = "/_awake";
@@ -11,19 +12,33 @@ const TUNNEL_DOWN = 530;
 
 type Fetch = (request: Request) => Promise<Response>;
 
+/** An Access service token, kept as this Worker's secrets. */
+export type AccessToken = { ACCESS_CLIENT_ID?: string; ACCESS_CLIENT_SECRET?: string };
+
 function isPageLoad(request: Request): boolean {
   return request.method === "GET" && (request.headers.get("accept") ?? "").includes("text/html");
 }
 
-async function isAwake(request: Request, origin: Fetch): Promise<boolean> {
+/**
+ * Called through a service binding (kikaigo.dev does), the probe carries nobody's
+ * sign-in, so Access may answer it before the tunnel does. The service token gets
+ * it through. Access's own answers, a 401 or a login redirect, are not her: only
+ * the front page itself counts.
+ */
+async function isAwake(request: Request, token: AccessToken, origin: Fetch): Promise<boolean> {
+  const headers = new Headers(request.headers);
+  if (token.ACCESS_CLIENT_ID && token.ACCESS_CLIENT_SECRET) {
+    headers.set("CF-Access-Client-Id", token.ACCESS_CLIENT_ID);
+    headers.set("CF-Access-Client-Secret", token.ACCESS_CLIENT_SECRET);
+  }
   const probe = new Request(new URL("/", request.url), {
     method: "HEAD",
-    headers: request.headers,
+    headers,
     redirect: "manual",
     cache: "no-store",
   });
   try {
-    return (await origin(probe)).status < 500;
+    return (await origin(probe)).ok;
   } catch {
     return false;
   }
@@ -32,10 +47,11 @@ async function isAwake(request: Request, origin: Fetch): Promise<boolean> {
 export async function handle(
   request: Request,
   page: string,
+  token: AccessToken = {},
   origin: Fetch = (r) => fetch(r),
 ): Promise<Response> {
   if (new URL(request.url).pathname === AWAKE_PATH) {
-    const awake = await isAwake(request, origin);
+    const awake = await isAwake(request, token, origin);
     return Response.json({ awake }, { headers: { "Cache-Control": "no-store" } });
   }
 

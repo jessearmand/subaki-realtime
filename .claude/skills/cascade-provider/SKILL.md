@@ -13,7 +13,8 @@ Mistral nor the local servers detect turns.
 
 The **VERCEL CASCADE** row is a separate engine (`gateway-cascade-call.ts`) whose
 three models run on Vercel AI Gateway. It shares `/api/llm`, the LM catalog and
-the clause splitter (`clauses.ts`) with this one; see the README.
+the clause splitter (`clauses.ts`) with this one; see
+[docs/providers/vercel-ai-gateway.md](../../../docs/providers/vercel-ai-gateway.md).
 
 ## Quick start
 

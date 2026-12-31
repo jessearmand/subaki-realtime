@@ -5,7 +5,7 @@
 // one platform agent per persona, authored by scripts/elevenlabs/
 // gen-agent-configs.ts and created with scripts/elevenlabs/create-agents.sh.
 // This module only maps persona id → public agent id (agent IDs are
-// widget-embeddable, not secret — see README).
+// widget-embeddable, not secret — see docs/providers/elevenlabs.md).
 //
 // The standalone `explorer` pair is the exception: its EN agent is authored in
 // the dashboard, and scripts/elevenlabs/explorer-ja.ts makes the JA one.

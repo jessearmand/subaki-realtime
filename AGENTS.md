@@ -11,6 +11,7 @@ It runs as `next dev` on localhost, and as a production build on the maintainer'
 - **Every user-facing change is bilingual.** New copy goes into both string tables, new persona-facing behavior must say what it does in Japanese, and new UI must survive Japanese text (longer or shorter strings, no word spaces, CJK glyph fallback). See [Multilingual](#multilingual).
 - **The UI never talks to a provider directly.** Everything goes through the `SessionApi` in `lib/realtime/`.
 - **Type checks and lint verify code, not features.** Look at the rendered app, in both languages, before calling a UI change done.
+- **Setup guides live in `docs/`**: one per provider in `docs/providers/`, plus `cloudflare-access.md`, `web-search.md` and `memory-and-history.md`. The README only links to them, so a change to a provider's setup goes in its guide, and a new provider needs a guide and a row in the README's Providers table.
 - Prefer the repo's own sources of truth (named below) over restating values in prose. Where this file and the code disagree, the code wins; fix this file.
 
 ## Build & check
@@ -230,7 +231,7 @@ Before writing ElevenLabs API code, read the matching skill in `.claude/skills/`
 - **`next dev` manages the `nextjs-agent-rules` block** at the end of this file (Next 16.3+): it re-adds the block whenever it detects a coding agent, so leave it committed and don't edit inside the markers. `agentRules: false` in `next.config.ts` would remove it.
 - **oxfmt may ignore `.gitignore` inside git worktrees** (`.git` is a file there). Generated JSON must therefore already pass `fmt:check`; the ElevenLabs generator handles this.
   - *Local check:* in a worktree with `agent_configs/` present, `bun run fmt:check` should stay clean.
-- **Maintainer-local agent hooks** (Claude Code settings, not in this repo) block writes to `.env*` and expect `rg` rather than `grep` / `find -name` in shell commands. Document env vars in the README instead of `.env` files.
+- **Maintainer-local agent hooks** (Claude Code settings, not in this repo) block writes to `.env*` and expect `rg` rather than `grep` / `find -name` in shell commands. Document env vars in the matching guide under `docs/` instead of `.env` files.
   - *Local check:* if a `.env*` write or a `grep` call is refused by a hook, that's this, not a sandbox problem. Cloud and other agents may not have these hooks at all.
 
 ## Verifying UI

@@ -44,6 +44,18 @@ trap 'kill $(jobs -p) 2>/dev/null' EXIT INT TERM
 cloudflared tunnel --config config/cloudflared.yml run tsubaki
 """
 
+[tasks.asleep-deploy]
+description = "Deploy the Worker that shows the asleep page while the tunnel is down (workers/asleep)"
+# Cloudflare's cf CLI, from the Worker's own package. It needs Node 22.18+ (it
+# can't load its config on Bun) and `bunx cf auth login` once, on the account
+# that holds kikaigo.dev; it doesn't reuse a Wrangler login.
+run = """
+set -e
+cd workers/asleep
+bun install --frozen-lockfile
+bunx cf deploy
+"""
+
 [tasks.access-sim]
 description = "Test an expired sign-in: next dev behind a stand-in for Cloudflare Access; open http://localhost:3290"
 # scripts/access-sim/edge.ts answers like the real Access edge once the sign-in

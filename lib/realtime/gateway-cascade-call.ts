@@ -240,12 +240,8 @@ export class GatewayCascadeCall {
     const late = this.late.pending;
     const text = this.late.fresh(raw.trim());
     this.late.clear();
-    if (late) {
-      // Answered already. Anything said since has a partial of its own.
-      if (!text) return;
-      // As in onPartial: said before the reply began.
-      if (this.reply?.audible && !this.opts.settings().voiceBargeIn) return;
-    }
+    // Answered already. Anything said since has a partial of its own.
+    if (late && !text) return;
     this.endUtterance(text);
   };
 
@@ -253,12 +249,15 @@ export class GatewayCascadeCall {
     clearTimeout(this.finalTimer);
     this.partial = "";
     this.rawPartial = "";
-    if (this.opts.settings().pushToTalk && !this.sending) {
+    const { pushToTalk, voiceBargeIn } = this.opts.settings();
+    if (pushToTalk && !this.sending) {
       if (!text) return;
       this.held = this.history.join(this.held, text);
       this.opts.view.setCaption(this.held);
       return;
     }
+    // As in onPartial: said before the reply began, so it must not cut it off.
+    if (this.reply?.audible && !voiceBargeIn) return;
     this.takeTurn(text);
   }
 

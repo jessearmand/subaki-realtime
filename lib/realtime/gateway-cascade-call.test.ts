@@ -91,8 +91,8 @@ async function settle() {
 const said = (who: SessionTurn["who"]) =>
   [...turns.values()].filter((turn) => turn.who === who).map((turn) => turn.text);
 
-/** Start a call and hear its greeting, unless `answers` says otherwise. */
-async function startCall() {
+/** Start a call, with its greeting still playing. */
+async function startGreeting() {
   call = new GatewayCascadeCall({
     lang: "en",
     agent: { firstMessage: "Greet them.", instructions: "", maxTokens: 9, temperature: 1 },
@@ -108,6 +108,11 @@ async function startCall() {
   } as unknown as ConstructorParameters<typeof GatewayCascadeCall>[0]);
   call.start();
   await settle();
+}
+
+/** Start a call and hear its greeting, unless `answers` says otherwise. */
+async function startCall() {
+  await startGreeting();
   FakeAudioContext.finish();
 }
 
@@ -211,4 +216,49 @@ test("a late final after Send does not wait for the next Send", async () => {
   call.sendTurn();
   await settle();
   expect(asked.at(-1)?.at(-1)?.content).toBe("A short one.");
+});
+
+test("with interruptions off, a final from before the answer does not cut it off", async () => {
+  await startCall();
+  transcriber.onFinal("Tell me a story.");
+  await settle();
+  transcriber.onFinal("A short one.");
+  await settle();
+  expect(asked).toHaveLength(2);
+  FakeAudioContext.finish();
+  expect(said("agent").at(-1)).toBe("Fine.");
+
+  // The next question is heard as usual.
+  transcriber.onFinal("Another one.");
+  await settle();
+  expect(asked).toHaveLength(3);
+  expect(asked.at(-1)?.at(-1)?.content).toBe("Another one.");
+});
+
+test("with interruptions off, words said while connecting do not cut the greeting off", async () => {
+  await startGreeting();
+  transcriber.onFinal("Hi there.");
+  await settle();
+  expect(asked).toHaveLength(1);
+  FakeAudioContext.finish();
+  expect(said("agent")).toEqual(["Hello."]);
+});
+
+test("nor do they when their final never comes", async () => {
+  const greeting = startGreeting();
+  transcriber.onPartial("hi there"); // before the greeting is audible
+  await greeting;
+  jest.advanceTimersByTime(4_000);
+  await settle();
+  expect(asked).toHaveLength(1);
+  FakeAudioContext.finish();
+  expect(said("agent")).toEqual(["Hello."]);
+});
+
+test("with interruptions on, a final cuts the answer off", async () => {
+  settings.voiceBargeIn = true;
+  await startGreeting();
+  transcriber.onFinal("Wait.");
+  await settle();
+  expect(asked).toHaveLength(2);
 });

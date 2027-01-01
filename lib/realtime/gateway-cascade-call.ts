@@ -10,6 +10,7 @@
 //   - While the persona speaks, the transcriber hears silence unless the visitor
 //     turned on voice interruptions (Settings): on speakers it would otherwise
 //     transcribe the persona. Never nothing, because the session would lapse.
+//     The greeting answers nobody, so this holds from the start of the call.
 //   - Push-to-talk collects finished transcripts until Send.
 //
 // A call is used once. The hook makes a new one per start(), so nothing late
@@ -176,10 +177,21 @@ export class GatewayCascadeCall {
 
   // ── Listening ──────────────────────────────────────────────────────────────
 
+  /**
+   * The persona has the floor: with voice interruptions off, nothing said now
+   * counts. The greeting has it before it is audible too, because no words of
+   * the visitor's are waiting for it.
+   */
+  private hasFloor(): boolean {
+    const { reply } = this;
+    if (!reply || this.opts.settings().voiceBargeIn) return false;
+    return reply.audible || !this.userTurn;
+  }
+
   private readonly onMicChunk = (chunk: Float32Array) => {
-    const { muted, voiceBargeIn } = this.opts.settings();
+    const { muted } = this.opts.settings();
     this.inputLevel = muted ? 0 : calculateRms(chunk);
-    const deaf = muted || this.sending || (!!this.reply?.audible && !voiceBargeIn);
+    const deaf = muted || this.sending || this.hasFloor();
     this.stt?.send(deaf ? new Float32Array(chunk.length) : chunk);
   };
 
@@ -221,9 +233,9 @@ export class GatewayCascadeCall {
   private readonly onPartial = (raw: string) => {
     const text = this.late.fresh(raw.trim());
     if (this.over || !text) return;
+    // Said before the reply began.
+    if (this.hasFloor()) return;
     if (this.reply?.audible) {
-      // Said before the reply began, unless the mic is open over it.
-      if (!this.opts.settings().voiceBargeIn) return;
       this.cutReply();
     } else if (this.reply && this.userTurn) {
       // More of the same turn: don't start answering over it.
@@ -249,11 +261,10 @@ export class GatewayCascadeCall {
     clearTimeout(this.finalTimer);
     this.partial = "";
     this.rawPartial = "";
-    const { pushToTalk, voiceBargeIn } = this.opts.settings();
     // As in onPartial: said before the reply began, so it must neither cut it off
     // nor wait for Send.
-    if (this.reply?.audible && !voiceBargeIn) return;
-    if (pushToTalk && !this.sending) {
+    if (this.hasFloor()) return;
+    if (this.opts.settings().pushToTalk && !this.sending) {
       if (!text) return;
       this.held = this.history.join(this.held, text);
       this.opts.view.setCaption(this.held);

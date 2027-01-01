@@ -3,16 +3,26 @@ import type { TranscriberEvents } from "./gateway-stt";
 import type { SessionTurn } from "./types";
 
 let transcriber: TranscriberEvents;
+/** Whether each chunk the transcriber was sent had any sound in it. */
+let heard: boolean[] = [];
+let mic: (chunk: Float32Array) => void;
 mock.module("./gateway-stt", () => ({
   GatewayTranscriber: class {
     async open(_model: unknown, _lang: unknown, events: TranscriberEvents) {
       transcriber = events;
     }
-    send() {}
+    send(chunk: Float32Array) {
+      heard.push(chunk.some((sample) => sample !== 0));
+    }
     close() {}
   },
 }));
-mock.module("./gateway-mic", () => ({ openGatewayMic: async () => () => {} }));
+mock.module("./gateway-mic", () => ({
+  openGatewayMic: async (_ctx: unknown, _over: unknown, onChunk: typeof mic) => {
+    mic = onChunk;
+    return () => {};
+  },
+}));
 
 /** Plays nothing until `finish()`, which plays everything to its end. */
 class FakeAudioContext {
@@ -119,6 +129,7 @@ async function startCall() {
 beforeEach(() => {
   jest.useFakeTimers();
   FakeAudioContext.playing = [];
+  heard = [];
   asked = [];
   answers = ["Hello."];
   breakingAnswer = false;
@@ -266,6 +277,50 @@ test("with push-to-talk too, words from before the reply do not join the next qu
   await settle();
   expect(asked.at(-1)?.at(-1)?.content).toBe("Tell me a story.");
   expect(said("user")).toEqual(["Tell me a story."]);
+});
+
+test("with interruptions off, words from before the greeting is audible do not replace it", async () => {
+  const greeting = startGreeting();
+  transcriber.onFinal("Hi there.");
+  await greeting;
+  expect(asked).toHaveLength(1);
+  FakeAudioContext.finish();
+  expect(said("agent")).toEqual(["Hello."]);
+  expect(said("user")).toEqual([]);
+});
+
+test("nor do they wait for Send with push-to-talk on", async () => {
+  settings.pushToTalk = true;
+  const greeting = startGreeting();
+  transcriber.onFinal("Hi there.");
+  await greeting;
+  FakeAudioContext.finish();
+
+  transcriber.onFinal("Tell me a story.");
+  call.sendTurn();
+  await settle();
+  expect(said("user")).toEqual(["Tell me a story."]);
+});
+
+test("with interruptions off, the transcriber hears nothing until the greeting is over", async () => {
+  const greeting = startGreeting();
+  await Promise.resolve(); // the mic opens
+  const speech = new Float32Array(8).fill(0.5);
+  mic(speech); // before the greeting is audible
+  await greeting;
+  mic(speech); // while it plays
+  FakeAudioContext.finish();
+  mic(speech);
+  expect(heard).toEqual([false, false, true]);
+});
+
+test("with interruptions on, words from before the greeting is audible are answered instead", async () => {
+  settings.voiceBargeIn = true;
+  const greeting = startGreeting();
+  transcriber.onFinal("Hi there.");
+  await greeting;
+  expect(asked).toHaveLength(2);
+  expect(said("user")).toEqual(["Hi there."]);
 });
 
 test("with interruptions on, a final cuts the answer off", async () => {

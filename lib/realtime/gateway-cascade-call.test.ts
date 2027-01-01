@@ -255,6 +255,19 @@ test("nor do they when their final never comes", async () => {
   expect(said("agent")).toEqual(["Hello."]);
 });
 
+test("with push-to-talk too, words from before the reply do not join the next question", async () => {
+  settings.pushToTalk = true;
+  await startGreeting();
+  transcriber.onFinal("Hi there.");
+  FakeAudioContext.finish();
+
+  transcriber.onFinal("Tell me a story.");
+  call.sendTurn();
+  await settle();
+  expect(asked.at(-1)?.at(-1)?.content).toBe("Tell me a story.");
+  expect(said("user")).toEqual(["Tell me a story."]);
+});
+
 test("with interruptions on, a final cuts the answer off", async () => {
   settings.voiceBargeIn = true;
   await startGreeting();

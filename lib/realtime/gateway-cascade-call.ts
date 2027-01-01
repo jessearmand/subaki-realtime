@@ -250,14 +250,15 @@ export class GatewayCascadeCall {
     this.partial = "";
     this.rawPartial = "";
     const { pushToTalk, voiceBargeIn } = this.opts.settings();
+    // As in onPartial: said before the reply began, so it must neither cut it off
+    // nor wait for Send.
+    if (this.reply?.audible && !voiceBargeIn) return;
     if (pushToTalk && !this.sending) {
       if (!text) return;
       this.held = this.history.join(this.held, text);
       this.opts.view.setCaption(this.held);
       return;
     }
-    // As in onPartial: said before the reply began, so it must not cut it off.
-    if (this.reply?.audible && !voiceBargeIn) return;
     this.takeTurn(text);
   }
 

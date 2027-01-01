@@ -3,6 +3,7 @@
 
 import {
   ELEVENLABS_TTS_MODEL,
+  GATEWAY_REALTIME_MODEL,
   GEMINI_LIVE_MODEL,
   OPENAI_REALTIME_MODEL,
 } from "@/lib/realtime/realtime-model-config";
@@ -75,7 +76,8 @@ export function resolvePersona(p: Persona, lang: Lang): ResolvedPersona {
  *               native-speaker voice). ElevenLabs; the preferred failover target.
  *  - "voice"  — Japanese through the instructions, like "prompt", but spoken by
  *               a native Japanese voice cast per persona (OPENAI LIVE: harema,
- *               shida, or a custom voice; config/openai-live-voices.json).
+ *               shida, or a custom voice) and the two VERCEL rows.
+ *               lib/realtime/ja-voice.ts names it.
  *  - "prompt" — Japanese is set through the instructions and the opening
  *               line, spoken by the persona's usual voice. xAI and OpenAI take
  *               only a hint for transcribing the user; Gemini adds
@@ -94,7 +96,16 @@ export interface Provider {
   exec: string;
   note: string;
   // Which real engine drives this row. Absent ⇒ the design's mock lifecycle.
-  engine?: "elevenlabs" | "xai" | "openai" | "openai-live" | "gemini" | "cascade" | "fal" | "moshi";
+  engine?:
+    | "elevenlabs"
+    | "xai"
+    | "openai"
+    | "openai-live"
+    | "gemini"
+    | "cascade"
+    | "gateway"
+    | "gateway-cascade"
+    | "moshi";
   /** Japanese support level; absent ⇒ none. */
   ja?: JaSupport;
   /**
@@ -103,6 +114,14 @@ export interface Provider {
    * is its tool (needs a key or connection). Absent ⇒ the model takes no tools.
    */
   search?: "builtin" | "firecrawl";
+  /**
+   * Whether talking over the persona cuts it off. "setting": the INTERRUPTIONS
+   * switch decides. "always": the model or its service does it by itself.
+   * "never": only the interrupt button does.
+   */
+  bargeIn: "setting" | "always" | "never";
+  /** Has a Send turn button, so the PUSH-TO-TALK switch applies. */
+  sendTurn?: boolean;
 }
 
 export interface Tool {
@@ -273,6 +292,7 @@ export const PROVIDERS: Provider[] = [
     exec: "remote",
     note: "Default. Unfiltered, no-nonsense response style.",
     engine: "xai",
+    bargeIn: "always",
     search: "builtin",
     ja: "prompt",
   },
@@ -283,6 +303,7 @@ export const PROVIDERS: Provider[] = [
     exec: "remote",
     note: "Best general performance.",
     engine: "openai",
+    bargeIn: "setting",
     search: "firecrawl",
     ja: "prompt",
   },
@@ -295,6 +316,7 @@ export const PROVIDERS: Provider[] = [
     exec: "remote",
     note: "Full-duplex GPT-Live. Native Japanese voices. Stores calls and remembers you.",
     engine: "openai-live",
+    bargeIn: "always",
     search: "builtin",
     ja: "voice",
   },
@@ -306,6 +328,7 @@ export const PROVIDERS: Provider[] = [
     exec: "remote",
     note: "Best voice fidelity. One platform agent per persona, per language.",
     engine: "elevenlabs",
+    bargeIn: "always",
     search: "firecrawl",
     ja: "agent",
   },
@@ -316,6 +339,7 @@ export const PROVIDERS: Provider[] = [
     exec: "remote",
     note: "Lowest first-token latency. Video input.",
     engine: "gemini",
+    bargeIn: "always",
     search: "builtin",
     ja: "prompt",
   },
@@ -326,15 +350,34 @@ export const PROVIDERS: Provider[] = [
     exec: "local / remote",
     note: "STT→LM→TTS cascade. Every leg cloud (HF/Mistral) or on-device (llama-server + mlx-audio).",
     engine: "cascade",
+    bargeIn: "never",
+    sendTurn: true,
     search: "firecrawl",
   },
   {
-    id: "fal",
-    name: "FAL.AI",
-    model: "personaplex-7b",
+    id: "gateway",
+    name: "VERCEL",
+    // Without the maker's prefix: the column is narrow, and the note names Meta.
+    model: GATEWAY_REALTIME_MODEL.replace(/^.*\//, ""),
     exec: "remote",
-    note: "Full-duplex speech-to-speech (NVIDIA PersonaPlex). Listens while it speaks.",
-    engine: "fal",
+    note: "Meta's Muse speech-to-speech through Vercel AI Gateway. Native Japanese voices.",
+    engine: "gateway",
+    bargeIn: "always",
+    search: "firecrawl",
+    ja: "voice",
+  },
+  {
+    id: "gateway-cascade",
+    name: "VERCEL CASCADE",
+    // Static label; the UI shows the picked language model (providerModelLabel).
+    model: "cascade",
+    exec: "remote",
+    note: "STT→LM→TTS through Vercel AI Gateway. Pick each model; mix makers freely.",
+    engine: "gateway-cascade",
+    bargeIn: "setting",
+    sendTurn: true,
+    search: "firecrawl",
+    ja: "voice",
   },
   {
     id: "kyutai",
@@ -343,6 +386,7 @@ export const PROVIDERS: Provider[] = [
     exec: "local",
     note: "Full-duplex PersonaPlex RL fine-tune on-device (MLX). Needs `mise run personaplex-local`.",
     engine: "moshi",
+    bargeIn: "always",
   },
 ];
 
@@ -367,7 +411,7 @@ export const TRANSCRIPT_SCRIPT: TranscriptTurn[] = [
   { who: "user", text: "Walk me through what you can do." },
   {
     who: "agent",
-    text: "I can run a realtime voice session against eight providers — OpenAI, OpenAI Live, ElevenLabs, Google, xAI, Mistral, fal.ai and Kyutai. Mid-call I can interrupt, swap voices, and call tools. Where do you want to start?",
+    text: "I can run a realtime voice session against nine transports — OpenAI, OpenAI Live, ElevenLabs, Google, xAI, Mistral, Vercel, Vercel Cascade and Kyutai. Mid-call I can interrupt, swap voices, and call tools. Where do you want to start?",
   },
   { who: "user", text: "Show me the persona library." },
   {

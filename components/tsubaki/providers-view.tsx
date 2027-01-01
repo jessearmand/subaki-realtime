@@ -1,9 +1,16 @@
 import { Fragment } from "react";
 import { Tag, Hr, Spec } from "./primitives";
-import { LmModelPicker } from "./lm-model-picker";
+import { ModelPicker } from "./model-picker";
 import { useT } from "./i18n-context";
 import { formatExec, type Translate } from "@/lib/i18n";
 import { PROVIDERS, type JaSupport, type Provider } from "@/lib/data";
+import {
+  GATEWAY_LEGS,
+  gatewayLegModels,
+  resolveGatewayCascade,
+  type GatewayLeg,
+  type GatewayPicks,
+} from "@/lib/realtime/gateway-cascade-config";
 import { lmModelsForEngine, providerModelLabel, resolveLmModel } from "@/lib/realtime/lm-config";
 import {
   DEFAULT_STT_BACKEND_ID,
@@ -13,16 +20,16 @@ import {
 import type { CSSProperties } from "react";
 import type { Lang } from "@/lib/lang";
 
-const FULL_DUPLEX_ENGINES = new Set<Provider["engine"]>(["openai-live", "fal", "moshi"]);
+const FULL_DUPLEX_ENGINES = new Set<Provider["engine"]>(["openai-live", "moshi"]);
 
-function turnValue(t: Translate, cascade: boolean, duplex: boolean): string {
-  if (cascade) return "Silero VAD";
-  return t(duplex ? "spec.turn.duplex" : "spec.turn.server");
-}
-
-function turnSubKey(cascade: boolean, duplex: boolean): string {
-  if (cascade) return "spec.turn.cascadeSub";
-  return duplex ? "spec.turn.duplexSub" : "spec.turn.serverSub";
+/** Who decides that the visitor has finished speaking. */
+function turnSpec(t: Translate, engine: Provider["engine"]): { value: string; sub: string } {
+  if (engine === "cascade") return { value: "Silero VAD", sub: t("spec.turn.cascadeSub") };
+  if (engine === "gateway-cascade") {
+    return { value: t("spec.turn.transcriber"), sub: t("spec.turn.transcriberSub") };
+  }
+  const kind = FULL_DUPLEX_ENGINES.has(engine) ? "duplex" : "server";
+  return { value: t(`spec.turn.${kind}`), sub: t(`spec.turn.${kind}Sub`) };
 }
 
 /** Marks a JA-capable transport and how it gets there (solid: agent or native voice, dashed: prompt). */
@@ -41,6 +48,8 @@ export function ProvidersView({
   accent,
   lmModelId,
   setLmModelId,
+  gatewayPicks,
+  setGatewayPick,
   lang,
 }: {
   provider: Provider;
@@ -48,17 +57,45 @@ export function ProvidersView({
   accent: string;
   lmModelId: string;
   setLmModelId: (id: string) => void;
+  gatewayPicks: GatewayPicks;
+  setGatewayPick: (leg: GatewayLeg, id: string) => void;
   lang: Lang;
 }) {
   const t = useT();
   // Surface the headline transport changes in the active-provider detail:
   // the cascade engine (STT→LM→TTS) and neural Silero VAD turn detection.
-  const isCascade = provider.engine === "cascade";
-  // Full-duplex engines take turns in the model itself: no VAD end-of-turn.
-  const isDuplex = FULL_DUPLEX_ENGINES.has(provider.engine);
+  const isGatewayCascade = provider.engine === "gateway-cascade";
+  const isCascade = provider.engine === "cascade" || isGatewayCascade;
+  const turn = turnSpec(t, provider.engine);
+  const gateway = resolveGatewayCascade(gatewayPicks, lang);
   // The cascade's EXECUTION cell reflects the resolved backends, so it follows
   // the LM picker live (TTS/STT come from config/voice-models.json + env).
   const lmBackend = resolveLmModel(lmModelId).backend;
+
+  // The model choices a row offers. Only the cascades have any: the others run
+  // on one fixed model, and get no inset.
+  const pickersFor = (engine: Provider["engine"]) => {
+    if (engine === "gateway-cascade") {
+      return GATEWAY_LEGS.map((leg) => ({
+        key: leg,
+        label: t(`providers.${leg}Model`),
+        models: gatewayLegModels(leg, lang),
+        currentId: gateway[leg].id,
+        onSelect: (id: string) => setGatewayPick(leg, id),
+      }));
+    }
+    const models = lmModelsForEngine(engine);
+    if (models.length < 2) return [];
+    return [
+      {
+        key: "lm" as const,
+        label: t("providers.lmModel"),
+        models,
+        currentId: resolveLmModel(lmModelId).id,
+        onSelect: setLmModelId,
+      },
+    ];
+  };
 
   return (
     <div className="tb-providers">
@@ -91,9 +128,8 @@ export function ProvidersView({
             const radioStyle: CSSProperties | undefined = on
               ? { background: accent, borderColor: accent }
               : undefined;
-            // Only engines with a multi-model catalog (cascade) get a picker inset;
-            // single-model / unconfigurable providers render no inset.
-            const models = lmModelsForEngine(p.engine);
+            const pickers = pickersFor(p.engine);
+            const rowLm = p.engine === "gateway-cascade" ? gateway.lm.id : lmModelId;
             return (
               <Fragment key={p.id}>
                 <tr className={on ? "on" : ""} onClick={() => setProvider(p)}>
@@ -104,7 +140,7 @@ export function ProvidersView({
                     {p.name}
                     {p.ja && <JaMark level={p.ja} />}
                   </td>
-                  <td className="tb-mono-num">{providerModelLabel(p, lmModelId, lang)}</td>
+                  <td className="tb-mono-num">{providerModelLabel(p, rowLm, lang)}</td>
                   <td>
                     <Tag mono dot>
                       {formatExec(t, providerExecLabel(p, lmBackend))}
@@ -112,16 +148,13 @@ export function ProvidersView({
                   </td>
                   <td className="tb-table-note">{t(`prov.note.${p.id}`, null, p.note)}</td>
                 </tr>
-                {models.length > 1 && (
+                {pickers.length > 0 && (
                   <tr className={`tb-prov-inset-row ${on ? "on" : ""}`}>
                     <td />
                     <td colSpan={4} className="tb-prov-inset">
-                      <LmModelPicker
-                        models={models}
-                        modelId={lmModelId}
-                        accent={accent}
-                        onSelect={setLmModelId}
-                      />
+                      {pickers.map(({ key, ...picker }) => (
+                        <ModelPicker key={key} {...picker} accent={accent} />
+                      ))}
                     </td>
                   </tr>
                 )}
@@ -146,17 +179,21 @@ export function ProvidersView({
           {isCascade ? (
             <Spec
               label={t("spec.voiceLegs")}
-              value={`TTS ${DEFAULT_TTS_BACKEND_ID.toUpperCase()} · STT ${DEFAULT_STT_BACKEND_ID.toUpperCase()}`}
-              sub="NEXT_PUBLIC_*_BACKEND · voice-models.json"
+              value={
+                isGatewayCascade
+                  ? `TTS ${gateway.tts.label} · STT ${gateway.stt.label}`
+                  : `TTS ${DEFAULT_TTS_BACKEND_ID.toUpperCase()} · STT ${DEFAULT_STT_BACKEND_ID.toUpperCase()}`
+              }
+              sub={
+                isGatewayCascade
+                  ? "gateway-cascade.json"
+                  : "NEXT_PUBLIC_*_BACKEND · voice-models.json"
+              }
             />
           ) : (
             <Spec label={t("spec.codec")} value="opus 48k mono" sub={t("spec.codec.sub")} />
           )}
-          <Spec
-            label={t("spec.turn")}
-            value={turnValue(t, isCascade, isDuplex)}
-            sub={t(turnSubKey(isCascade, isDuplex))}
-          />
+          <Spec label={t("spec.turn")} value={turn.value} sub={turn.sub} />
           <Spec
             label={t("spec.language")}
             value={t(provider.ja ? "spec.language.both" : "spec.language.enOnly")}

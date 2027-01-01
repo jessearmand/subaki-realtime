@@ -9,14 +9,14 @@ const saved = {
   master: process.env.TSUBAKI_MASTER_KEY,
   archil: process.env.ARCHIL_API_KEY,
   xai: process.env.XAI_API_KEY,
-  fal: process.env.FAL_API_KEY,
+  unlisted: process.env.UNLISTED_API_KEY,
 };
 
 beforeAll(() => {
   process.env.TSUBAKI_MASTER_KEY = randomBytes(32).toString("base64");
   delete process.env.ARCHIL_API_KEY;
   process.env.XAI_API_KEY = "server-xai";
-  process.env.FAL_API_KEY = "server-fal";
+  process.env.UNLISTED_API_KEY = "server-unlisted";
 });
 
 afterAll(() => {
@@ -24,7 +24,7 @@ afterAll(() => {
     ["TSUBAKI_MASTER_KEY", saved.master],
     ["ARCHIL_API_KEY", saved.archil],
     ["XAI_API_KEY", saved.xai],
-    ["FAL_API_KEY", saved.fal],
+    ["UNLISTED_API_KEY", saved.unlisted],
   ] as const) {
     if (value === undefined) delete process.env[name];
     else process.env[name] = value;
@@ -61,8 +61,8 @@ describe("resolveKey", () => {
 
   test("catalog env keys: store providers resolve, others are owner-only", async () => {
     expect(await resolveEnvKey("XAI_API_KEY", owner)).toBe("server-xai");
-    expect(await resolveEnvKey("FAL_API_KEY", owner)).toBe("server-fal");
-    expect(await resolveEnvKey("FAL_API_KEY", guest)).toBeUndefined();
+    expect(await resolveEnvKey("UNLISTED_API_KEY", owner)).toBe("server-unlisted");
+    expect(await resolveEnvKey("UNLISTED_API_KEY", guest)).toBeUndefined();
   });
 });
 

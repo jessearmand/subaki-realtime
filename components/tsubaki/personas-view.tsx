@@ -4,7 +4,6 @@ import { useT } from "./i18n-context";
 import { resolvePersona, type Persona, type Provider } from "@/lib/data";
 import { jaAgentName, personasFor } from "@/lib/personas";
 import type { Lang } from "@/lib/lang";
-import { resolveLiveVoice } from "@/lib/realtime/openai-live-voices";
 
 /** One persona, shown in the session language. */
 function PersonaCard({
@@ -12,6 +11,7 @@ function PersonaCard({
   index,
   lang,
   provider,
+  jaVoice,
   on,
   accent,
   onSelect,
@@ -20,6 +20,8 @@ function PersonaCard({
   index: number;
   lang: Lang;
   provider: Provider;
+  /** Its native Japanese voice on this transport, if one is cast. */
+  jaVoice: string | null;
   on: boolean;
   accent: string;
   onSelect: (p: Persona) => void;
@@ -27,11 +29,10 @@ function PersonaCard({
   const t = useT();
   const r = resolvePersona(p, lang);
   const ja = lang === "ja";
-  // The cast JA voice belongs to the dedicated agent; OPENAI LIVE casts its own
-  // native voice; on a prompt-level transport the persona's usual voice speaks
+  // The cast JA voice belongs to the dedicated agent; some transports
+  // cast their own native voice; on a prompt-level transport the persona's usual voice speaks
   // Japanese.
   const jaAgent = provider.ja === "agent";
-  const jaVoice = provider.ja === "voice" ? resolveLiveVoice(p.id, "ja").label : null;
   let jaSupport = t("personas.jaPromptValue");
   if (jaAgent) jaSupport = jaAgentName(p.id);
   else if (jaVoice) jaSupport = t("personas.jaVoiceValue", { voice: jaVoice });
@@ -100,6 +101,7 @@ export function PersonasView({
   persona,
   setPersona,
   provider,
+  jaVoiceOf,
   lang,
   setLang,
   accent,
@@ -108,6 +110,7 @@ export function PersonasView({
   setPersona: (p: Persona) => void;
   /** Active transport — decides whether Japanese uses a cast agent voice. */
   provider: Provider;
+  jaVoiceOf: (personaId: string) => string | null;
   lang: Lang;
   setLang: (lang: Lang) => void;
   accent: string;
@@ -139,6 +142,7 @@ export function PersonasView({
             index={i}
             lang={lang}
             provider={provider}
+            jaVoice={jaVoiceOf(p.id)}
             on={persona.id === p.id}
             accent={accent}
             onSelect={setPersona}

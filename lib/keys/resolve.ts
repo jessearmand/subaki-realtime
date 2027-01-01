@@ -19,7 +19,7 @@ export async function resolveKey(provider: ProviderId, user: Caller): Promise<st
 
 /**
  * For catalog backends (config/lm-models.json, voice-models.json), which name
- * their secret by env var. A secret the store doesn't hold (FAL_API_KEY, say)
+ * their secret by env var. A secret the store doesn't hold (none of KEY_PROVIDERS)
  * is an owner-only server key.
  */
 export async function resolveEnvKey(envKey: string, user: Caller): Promise<string | undefined> {

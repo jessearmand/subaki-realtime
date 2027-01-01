@@ -28,6 +28,7 @@ import { makeT } from "@/lib/i18n";
 import { useJaFonts } from "@/hooks/use-ja-fonts";
 import { useRestartAfterRoute, useSessionRouting } from "@/hooks/use-session-routing";
 import { useTweaks } from "@/hooks/use-tweaks";
+import { useGatewayPicks } from "@/hooks/use-gateway-picks";
 import { useLmModel } from "@/hooks/use-lm-model";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useNavKeys } from "@/hooks/use-nav-keys";
@@ -36,6 +37,8 @@ import type { ConversationDetail } from "@/lib/conversations/types";
 import { syncAccount } from "@/lib/auth/client";
 import { flushIngests } from "@/lib/memory/ingest-queue";
 import { isLive } from "@/lib/realtime/types";
+import { resolveGatewayCascade } from "@/lib/realtime/gateway-cascade-config";
+import { jaVoiceName } from "@/lib/realtime/ja-voice";
 import { providerModelLabel, resolveLmModel } from "@/lib/realtime/lm-config";
 import { providerExecLabel } from "@/lib/realtime/voice-config";
 import { useRealtimeSession } from "@/lib/realtime/use-realtime-session";
@@ -43,6 +46,7 @@ import { useRealtimeSession } from "@/lib/realtime/use-realtime-session";
 export function AppShell() {
   const [tweaks, setTweak] = useTweaks();
   const [lmModelId, setLmModelId] = useLmModel();
+  const [gatewayPicks, setGatewayPick] = useGatewayPicks();
   const [nav, setNav] = useState<NavId>("call");
   const [menuOpen, setMenuOpen] = useState(false);
   // Transport + session language, and what happens when either changes
@@ -77,6 +81,7 @@ export function AppShell() {
     persona,
     lang,
     lmModelId,
+    gatewayPicks,
     voiceBargeIn: tweaks.voiceBargeIn,
     pushToTalk: tweaks.pushToTalk,
     resume: resume.armed,
@@ -84,8 +89,12 @@ export function AppShell() {
     webSearch,
   });
   useSpendResumeAfterCall(resume, session.callState, routing.restartPending);
-  // What the UI shows as the active model — tracks the LM picker for cascade.
-  const providerModel = providerModelLabel(provider, lmModelId, lang);
+  // What the UI shows as the active model — tracks the LM picker for the cascades.
+  const activeLm =
+    provider.engine === "gateway-cascade"
+      ? resolveGatewayCascade(gatewayPicks, lang).lm.id
+      : lmModelId;
+  const providerModel = providerModelLabel(provider, activeLm, lang);
   // Execution mode — for cascade, computed from the resolved backends.
   const providerExec = providerExecLabel(provider, resolveLmModel(lmModelId).backend);
   useRestartAfterRoute(session, routing);
@@ -153,7 +162,11 @@ export function AppShell() {
         <div className="tb-shell">
           {!isMobile && sidebar(setNav)}
           <main className="tb-main">
-            <RoutingNotice notice={routing.notice} personaId={persona.id} />
+            <RoutingNotice
+              notice={routing.notice}
+              personaId={persona.id}
+              jaVoice={jaVoiceName(provider, persona.id, gatewayPicks)}
+            />
             {nav === "call" &&
               (isMobile ? (
                 <MobileCallView {...callProps} />
@@ -174,6 +187,7 @@ export function AppShell() {
                 persona={persona}
                 setPersona={setPersona}
                 provider={provider}
+                jaVoiceOf={(id) => jaVoiceName(provider, id, gatewayPicks)}
                 lang={lang}
                 setLang={setLang}
                 accent={tweaks.accent}
@@ -186,12 +200,15 @@ export function AppShell() {
                 accent={tweaks.accent}
                 lmModelId={lmModelId}
                 setLmModelId={setLmModelId}
+                gatewayPicks={gatewayPicks}
+                setGatewayPick={setGatewayPick}
                 lang={lang}
               />
             )}
             {nav === "settings" && (
               <SettingsView
                 accent={tweaks.accent}
+                provider={provider}
                 lang={lang}
                 setLang={setLang}
                 tools={shownTools}

@@ -116,7 +116,18 @@ export function PreviewTag() {
   );
 }
 
-export function SwitchRow({ value, onChange }: { value: boolean; onChange: (v: boolean) => void }) {
+export function SwitchRow({
+  value,
+  onChange,
+  disabled,
+  describedBy,
+}: {
+  value: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean;
+  /** Id of the text that explains the switch. */
+  describedBy?: string;
+}) {
   const t = useT();
   return (
     <button
@@ -124,6 +135,8 @@ export function SwitchRow({ value, onChange }: { value: boolean; onChange: (v: b
       className={`tb-switch ${value ? "on" : ""}`}
       role="switch"
       aria-checked={value}
+      aria-describedby={describedBy}
+      disabled={disabled}
       onClick={() => onChange(!value)}
     >
       <span className="tb-switch-l">{t("switch.off")}</span>

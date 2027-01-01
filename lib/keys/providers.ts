@@ -5,9 +5,7 @@
 // Each entry names the fnox/env secret the server already reads. That name is
 // how a catalog backend's `envKey` (config/lm-models.json, voice-models.json)
 // finds its provider. MEM0_API_KEY and ARCHIL_API_KEY are not here: they are
-// the app's own storage, not a provider the user pays for. FAL_API_KEY is not
-// here either: the fal route is due to move to the Vercel AI Gateway, so it
-// stays an owner-only server key until then.
+// the app's own storage, not a provider the user pays for.
 
 export const KEY_PROVIDERS = {
   xai: { label: "XAI", envKey: "XAI_API_KEY" },
@@ -17,6 +15,7 @@ export const KEY_PROVIDERS = {
   mistral: { label: "MISTRAL", envKey: "MISTRAL_API_KEY" },
   huggingface: { label: "HUGGING FACE", envKey: "HF_TOKEN" },
   tinker: { label: "TINKER", envKey: "TINKER_API_KEY" },
+  gateway: { label: "AI GATEWAY", envKey: "AI_GATEWAY_API_KEY" },
   // Not a voice provider: web search for the engines that have none of their own.
   firecrawl: { label: "FIRECRAWL", envKey: "FIRECRAWL_API_KEY" },
 } as const satisfies Record<string, { label: string; envKey: string }>;

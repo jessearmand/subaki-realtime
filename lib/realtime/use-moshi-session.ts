@@ -10,17 +10,17 @@
 // token. With `format=pcm` the 0x01 frames carry raw PCM16 LE @ 24kHz both
 // ways (no codec). Config rides the connect URL's query params (moshi-agent).
 //
-// Full-duplex consequences (identical to the fal engine):
+// Full-duplex consequences:
 //   - The model speaks FIRST — no greeting bootstrap; no VAD or turn events;
 //     `interrupt()` just stops local playback (barge-in is native — talk).
 //   - No user-side transcript; agent transcript streams as text tokens.
 //   - The model's steps are INPUT-DRIVEN: mic chunks must flow continuously
 //     from the handshake on (silence while muted), or generation stalls.
 //   - The greeting mic-gate lives SERVER-side in our fork (on by default), so
-//     unlike the fal engine there is no client gate — but autoGainControl
+//     there is no client gate — but autoGainControl
 //     stays off so room tone isn't amplified into "speech" mid-conversation.
 //
-// Exposes the same surface as useFalSession/useXaiSession so
+// Exposes the same surface as useXaiSession so
 // useRealtimeSession dispatches uniformly. Called unconditionally (rules of
 // hooks); inert until start().
 

@@ -650,29 +650,42 @@
   place-items: center;
   position: relative;
 }
-/* Manual-turn "hold" ring — a held, slowly-rotating dashed ring shown only while
-   LISTENING in push-to-talk (cascade engine), where the turn ends on SEND. Reads
-   differently from the auto pulse rings, which would imply automatic end-of-turn. */
+/* Manual-turn "hold" ring — a dashed ring shown only while LISTENING in
+   push-to-talk (the cascades), where the turn ends on SEND. It turns slowly and
+   breathes between just outside the orb and its full size, three breaths a turn:
+   slower than the orb's own pulse, so it reads as waiting, not as the auto pulse
+   rings that would imply automatic end-of-turn. */
 .tb-orb-hold {
+  /* Smallest size as a share of the full one: a few pixels clear of the
+     gradient orb, whose disc is 92% of its box. */
+  --tb-hold-min: 0.8;
   position: absolute;
-  inset: -7%;
+  inset: -9.3%;
   border: 1.5px dashed var(--accent);
   border-radius: 50%;
   pointer-events: none;
-  animation: tb-orb-hold 9s linear infinite;
+  animation:
+    tb-orb-hold-turn 9s linear infinite,
+    tb-orb-hold-breath 3s ease-in-out infinite;
 }
-@keyframes tb-orb-hold {
-  0% {
-    transform: rotate(0deg) scale(1);
+/* The mono and particle orbs fill their box and swell a little past it. */
+.tb-orb-hold-wide {
+  --tb-hold-min: 0.885;
+}
+@keyframes tb-orb-hold-turn {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes tb-orb-hold-breath {
+  0%,
+  100% {
+    scale: var(--tb-hold-min);
     opacity: 0.7;
   }
   50% {
-    transform: rotate(180deg) scale(1.04);
+    scale: 1;
     opacity: 0.95;
-  }
-  100% {
-    transform: rotate(360deg) scale(1);
-    opacity: 0.7;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1447,6 +1460,11 @@
   gap: 4px;
   padding: 4px 8px;
   border-radius: 0;
+}
+.tb-switch:disabled {
+  cursor: not-allowed;
+  filter: grayscale(1);
+  opacity: 0.4;
 }
 .tb-switch-l,
 .tb-switch-r {

@@ -80,6 +80,8 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "caption.searching": "searching the web…",
     "caption.searchFailed": "— web tool call failed —",
     "caption.wakingLocal": "waking the local model…",
+    "caption.lmError": "— LM error —",
+    "caption.speechFailed": "— speech synthesis failed —",
     "transcript.live": "LIVE TRANSCRIPT",
     "transcript.turns": "{n} TURNS",
     "transcript.show": "▴ TRANSCRIPT · {n} TURNS",
@@ -172,7 +174,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "providers.eyebrow": "002 / TRANSPORT",
     "providers.title": "Realtime providers.",
     "providers.lede":
-      "All eight backends accept the same audio stream. Switching transport ends the call and opens a fresh session.",
+      "All nine backends accept the same audio stream. Switching transport ends the call and opens a fresh session.",
     "providers.autoFailover": "AUTO-FAILOVER ON",
     "providers.th.vendor": "VENDOR",
     "providers.th.model": "MODEL",
@@ -188,7 +190,9 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "providers.jaMarkTitle.prompt":
       "Japanese set through the session instructions — same voice, no language parameter",
     "providers.lmModel": "LM MODEL",
-    "providers.lmModel.count": "{n} MODELS",
+    "providers.sttModel": "STT MODEL",
+    "providers.ttsModel": "TTS MODEL",
+    "providers.modelCount": "{n} MODELS",
     "providers.active": "ACTIVE · {name}",
     "spec.engine": "ENGINE",
     "spec.engine.mock": "MOCK",
@@ -200,6 +204,8 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "spec.turn": "TURN DETECTION",
     "spec.turn.server": "server VAD",
     "spec.turn.cascadeSub": "neural · browser · send-turn",
+    "spec.turn.transcriber": "by the transcriber",
+    "spec.turn.transcriberSub": "the STT model ends your turn · send-turn",
     "spec.turn.serverSub": "200 ms silence → end-of-turn",
     "spec.turn.duplex": "full duplex",
     "spec.turn.duplexSub": "the model takes turns · talk over it anytime",
@@ -262,8 +268,18 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "field.latency.hint": "{ms} ms · balanced",
     "field.interruptions": "INTERRUPTIONS",
     "field.interruptions.hint": "voice barge-in · headphones only",
+    "field.interruptions.note":
+      "On: talk over the persona to cut in. Off: only the hand button stops it.",
+    "field.interruptions.always": "{name} always lets you talk over the persona.",
+    "field.interruptions.never":
+      "{name} can't hear you while the persona speaks. Use the hand button to stop it.",
     "field.ptt": "PUSH-TO-TALK",
-    "field.ptt.hint": "cascade · send button ends your turn",
+    "field.ptt.hint": "send button ends your turn",
+    "field.ptt.note":
+      "On: your turn ends only when you press Send turn (the arrow). Off: it ends when you pause, or sooner if you press it.",
+    "field.ptt.none": "{name} decides by itself when you have finished.",
+    "field.switchOnly": "This switch works only on {names}.",
+    "list.and": " and ",
     "switch.off": "OFF",
     "switch.on": "ON",
     "tool.on": "● ON",
@@ -335,6 +351,8 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "caption.searching": "ウェブを検索中…",
     "caption.searchFailed": "— ウェブ検索に失敗しました —",
     "caption.wakingLocal": "ローカルモデルを起動中…",
+    "caption.lmError": "— 言語モデルのエラー —",
+    "caption.speechFailed": "— 音声合成に失敗しました —",
     "transcript.live": "ライブ文字起こし",
     "transcript.turns": "{n} ターン",
     "transcript.show": "▴ 文字起こし · {n} ターン",
@@ -423,7 +441,7 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "providers.eyebrow": "002 / 通信経路",
     "providers.title": "リアルタイム・プロバイダ。",
     "providers.lede":
-      "八つのバックエンドはすべて同じ音声ストリームを受け付ける。通信経路を切り替えると通話を終え、新しいセッションを開く。",
+      "九つのバックエンドはすべて同じ音声ストリームを受け付ける。通信経路を切り替えると通話を終え、新しいセッションを開く。",
     "providers.autoFailover": "自動フェイルオーバー · オン",
     "providers.th.vendor": "ベンダー",
     "providers.th.model": "モデル",
@@ -439,7 +457,9 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "providers.jaMarkTitle.prompt":
       "セッションの指示文で日本語を指定 — 声は同じ、言語パラメータなし",
     "providers.lmModel": "LMモデル",
-    "providers.lmModel.count": "全{n}モデル",
+    "providers.sttModel": "STTモデル",
+    "providers.ttsModel": "TTSモデル",
+    "providers.modelCount": "全{n}モデル",
     "providers.active": "使用中 · {name}",
     "prov.note.grok": "デフォルト。フィルターなしの率直な応答スタイル。",
     "prov.note.openai": "総合性能が最も高い。",
@@ -449,7 +469,10 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "prov.note.gemini": "最初のトークンまでの遅延が最小。映像入力に対応。",
     "prov.note.mistral":
       "STT→LM→TTS のカスケード。各レッグをクラウド（HF/Mistral）またはオンデバイス（llama-server + mlx-audio）で実行。",
-    "prov.note.fal": "全二重の音声対音声（NVIDIA PersonaPlex）。話しながら聞く。",
+    "prov.note.gateway":
+      "Meta の音声対音声モデル Muse を Vercel AI Gateway 経由で利用。日本語は母語話者の声。",
+    "prov.note.gateway-cascade":
+      "Vercel AI Gateway 経由の STT→LM→TTS。各モデルを選べ、異なるメーカーを自由に組み合わせられる。",
     "prov.note.kyutai":
       "PersonaPlex RL ファインチューンをオンデバイス（MLX）で全二重実行。`mise run personaplex-local` が必要。",
     "spec.engine": "エンジン",
@@ -462,6 +485,8 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "spec.turn": "ターン検出",
     "spec.turn.server": "サーバーVAD",
     "spec.turn.cascadeSub": "ニューラル · ブラウザ · 送信でターン終了",
+    "spec.turn.transcriber": "文字起こしモデル",
+    "spec.turn.transcriberSub": "STTモデルがターン終了を判断 · 送信でも終了",
     "spec.turn.serverSub": "200ms の無音 → ターン終了",
     "spec.turn.duplex": "全二重",
     "spec.turn.duplexSub": "モデル自身が話す番を判断 · いつでも割り込める",
@@ -523,8 +548,18 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "field.latency.hint": "{ms} ms · バランス",
     "field.interruptions": "割り込み",
     "field.interruptions.hint": "音声バージイン · ヘッドホン専用",
+    "field.interruptions.note":
+      "オン：話しかけるとペルソナの発話に割り込める。オフ：手のボタンでのみ止められる。",
+    "field.interruptions.always": "{name} では、いつでも話しかけて割り込める。",
+    "field.interruptions.never":
+      "{name} では、ペルソナの発話中に声が届かない。止めるには手のボタンを使う。",
     "field.ptt": "プッシュ・トゥ・トーク",
-    "field.ptt.hint": "カスケード · 送信ボタンでターン終了",
+    "field.ptt.hint": "送信ボタンでターン終了",
+    "field.ptt.note":
+      "オン：送信ボタン（矢印）を押したときだけターンが終わる。オフ：話が途切れると終わり、ボタンを押せばすぐに終わる。",
+    "field.ptt.none": "{name} では、話し終わりが自動で判断される。",
+    "field.switchOnly": "このスイッチは {names} でのみ有効。",
+    "list.and": " と ",
     "switch.off": "オフ",
     "switch.on": "オン",
     "tool.on": "● オン",
@@ -578,6 +613,8 @@ const CAPTION_KEYS: Record<string, string> = {
   "searching the web…": "caption.searching",
   "— web tool call failed —": "caption.searchFailed",
   "waking the local model…": "caption.wakingLocal",
+  "— LM error —": "caption.lmError",
+  "— speech synthesis failed —": "caption.speechFailed",
 };
 
 /** Localize a status caption; transcript text and unknown messages pass through. */

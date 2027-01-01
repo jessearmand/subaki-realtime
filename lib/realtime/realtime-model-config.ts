@@ -32,3 +32,6 @@ export const GEMINI_LIVE_MODEL: string = catalog.gemini.model;
 
 /** TTS model of the ElevenLabs platform agents, per session language. */
 export const ELEVENLABS_TTS_MODEL: Record<Lang, string> = catalog.elevenlabs.ttsModel;
+
+/** Vercel AI Gateway realtime model: scopes the token (app/api/gateway/token) and opens the call. */
+export const GATEWAY_REALTIME_MODEL: string = catalog.gateway.model;

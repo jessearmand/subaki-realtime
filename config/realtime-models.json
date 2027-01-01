@@ -16,5 +16,8 @@
   },
   "gemini": {
     "model": "gemini-4-live"
+  },
+  "gateway": {
+    "model": "meta/muse-realtime-voice-1.0"
   }
 }

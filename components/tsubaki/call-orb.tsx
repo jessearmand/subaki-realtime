@@ -29,10 +29,14 @@ export function CallOrb({
           getInputVolume={session.getInputVolume}
           getOutputVolume={session.getOutputVolume}
         />
-        {/* Manual-turn "hold" ring — a held, slowly-rotating dashed ring that
-            reads differently from auto pulse rings: in push-to-talk the turn
-            ends only when the user presses SEND (cascade engine). */}
-        {isManualTurn(session, tweaks.pushToTalk) && <div className="tb-orb-hold" />}
+        {/* Manual-turn "hold" ring: in push-to-talk the turn ends only when the
+            visitor presses SEND. It breathes down to just outside the orb,
+            whose edge depends on the orb style. */}
+        {isManualTurn(session, tweaks.pushToTalk) && (
+          <div
+            className={`tb-orb-hold ${tweaks.orbStyle === "gradient" ? "" : "tb-orb-hold-wide"}`}
+          />
+        )}
       </div>
       {/* Bars while listening, the agent's waveform while speaking. The slot
           keeps its height in every state: sizing it to its content re-centred

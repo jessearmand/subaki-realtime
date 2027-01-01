@@ -268,8 +268,18 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "field.latency.hint": "{ms} ms · balanced",
     "field.interruptions": "INTERRUPTIONS",
     "field.interruptions.hint": "voice barge-in · headphones only",
+    "field.interruptions.note":
+      "On: talk over the persona to cut in. Off: only the hand button stops it.",
+    "field.interruptions.always": "{name} always lets you talk over the persona.",
+    "field.interruptions.never":
+      "{name} can't hear you while the persona speaks. Use the hand button to stop it.",
     "field.ptt": "PUSH-TO-TALK",
-    "field.ptt.hint": "cascade · send button ends your turn",
+    "field.ptt.hint": "send button ends your turn",
+    "field.ptt.note":
+      "On: your turn ends only when you press Send turn (the arrow). Off: it ends when you pause, or sooner if you press it.",
+    "field.ptt.none": "{name} decides by itself when you have finished.",
+    "field.switchOnly": "This switch works only on {names}.",
+    "list.and": " and ",
     "switch.off": "OFF",
     "switch.on": "ON",
     "tool.on": "● ON",
@@ -538,8 +548,18 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "field.latency.hint": "{ms} ms · バランス",
     "field.interruptions": "割り込み",
     "field.interruptions.hint": "音声バージイン · ヘッドホン専用",
+    "field.interruptions.note":
+      "オン：話しかけるとペルソナの発話に割り込める。オフ：手のボタンでのみ止められる。",
+    "field.interruptions.always": "{name} では、いつでも話しかけて割り込める。",
+    "field.interruptions.never":
+      "{name} では、ペルソナの発話中に声が届かない。止めるには手のボタンを使う。",
     "field.ptt": "プッシュ・トゥ・トーク",
-    "field.ptt.hint": "カスケード · 送信ボタンでターン終了",
+    "field.ptt.hint": "送信ボタンでターン終了",
+    "field.ptt.note":
+      "オン：送信ボタン（矢印）を押したときだけターンが終わる。オフ：話が途切れると終わり、ボタンを押せばすぐに終わる。",
+    "field.ptt.none": "{name} では、話し終わりが自動で判断される。",
+    "field.switchOnly": "このスイッチは {names} でのみ有効。",
+    "list.and": " と ",
     "switch.off": "オフ",
     "switch.on": "オン",
     "tool.on": "● オン",

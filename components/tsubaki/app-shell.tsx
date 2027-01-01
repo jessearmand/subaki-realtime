@@ -208,6 +208,7 @@ export function AppShell() {
             {nav === "settings" && (
               <SettingsView
                 accent={tweaks.accent}
+                provider={provider}
                 lang={lang}
                 setLang={setLang}
                 tools={shownTools}

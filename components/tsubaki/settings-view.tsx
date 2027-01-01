@@ -6,11 +6,17 @@ import { useAudioOutputDevices } from "@/hooks/use-audio-output-devices";
 import { LangSwitch } from "./lang-switch";
 import { AccountField } from "./account-field";
 import { ProviderKeys } from "./provider-keys";
-import type { Tool } from "@/lib/data";
+import { PROVIDERS, type Provider, type Tool } from "@/lib/data";
 import type { Lang } from "@/lib/lang";
+
+/** The rows a switch works on, as the Providers table names them. */
+const names = (works: (p: Provider) => boolean) => PROVIDERS.filter(works).map((p) => p.name);
+const BARGE_IN_ROWS = names((p) => p.bargeIn === "setting");
+const SEND_TURN_ROWS = names((p) => !!p.sendTurn);
 
 export function SettingsView({
   accent,
+  provider,
   lang,
   setLang,
   tools,
@@ -23,6 +29,8 @@ export function SettingsView({
   onPushToTalkChange,
 }: {
   accent: string;
+  /** Active transport: decides which BEHAVIOUR switches apply. */
+  provider: Provider;
   /** Session language — interface and voice. */
   lang: Lang;
   setLang: (lang: Lang) => void;
@@ -30,10 +38,10 @@ export function SettingsView({
   setTools: (updater: (prev: Tool[]) => Tool[]) => void;
   muted: boolean;
   onMutedChange: (m: boolean) => void;
-  /** Voice barge-in — user speech interrupts the agent (OpenAI engine). */
+  /** Voice barge-in — user speech interrupts the agent (where Provider.bargeIn is "setting"). */
   bargeIn: boolean;
   onBargeInChange: (v: boolean) => void;
-  /** Push-to-talk — only the Send button ends a turn (cascade engine). */
+  /** Push-to-talk — only the Send button ends a turn (where Provider.sendTurn is set). */
   pushToTalk: boolean;
   onPushToTalkChange: (v: boolean) => void;
 }) {
@@ -49,6 +57,22 @@ export function SettingsView({
   useEffect(() => {
     if (!out && outputs.length > 0) setOut(outputs[0].deviceId);
   }, [out, outputs]);
+
+  /** Why a switch is off limits here, and where it works. */
+  const offNote = (why: string, rows: string[]) =>
+    [why, t("field.switchOnly", { names: rows.join(t("list.and")) })].join(
+      lang === "ja" ? "" : " ",
+    );
+  const bargeInNote =
+    provider.bargeIn === "setting"
+      ? t("field.interruptions.note")
+      : offNote(
+          t(`field.interruptions.${provider.bargeIn}`, { name: provider.name }),
+          BARGE_IN_ROWS,
+        );
+  const pttNote = provider.sendTurn
+    ? t("field.ptt.note")
+    : offNote(t("field.ptt.none", { name: provider.name }), SEND_TURN_ROWS);
 
   const accentColor = { accentColor: accent } as CSSProperties;
   const toggleTool = (name: string) =>
@@ -153,10 +177,26 @@ export function SettingsView({
             </div>
           </FieldRow>
           <FieldRow label={t("field.interruptions")} hint={t("field.interruptions.hint")}>
-            <SwitchRow value={bargeIn} onChange={onBargeInChange} />
+            <SwitchRow
+              value={bargeIn}
+              onChange={onBargeInChange}
+              disabled={provider.bargeIn !== "setting"}
+              describedBy="barge-in-note"
+            />
+            <p id="barge-in-note" className="tb-settings-note">
+              {bargeInNote}
+            </p>
           </FieldRow>
           <FieldRow label={t("field.ptt")} hint={t("field.ptt.hint")}>
-            <SwitchRow value={pushToTalk} onChange={onPushToTalkChange} />
+            <SwitchRow
+              value={pushToTalk}
+              onChange={onPushToTalkChange}
+              disabled={!provider.sendTurn}
+              describedBy="ptt-note"
+            />
+            <p id="ptt-note" className="tb-settings-note">
+              {pttNote}
+            </p>
           </FieldRow>
         </section>
 

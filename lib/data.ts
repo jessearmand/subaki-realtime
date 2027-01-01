@@ -114,6 +114,14 @@ export interface Provider {
    * is its tool (needs a key or connection). Absent ⇒ the model takes no tools.
    */
   search?: "builtin" | "firecrawl";
+  /**
+   * Whether talking over the persona cuts it off. "setting": the INTERRUPTIONS
+   * switch decides. "always": the model or its service does it by itself.
+   * "never": only the interrupt button does.
+   */
+  bargeIn: "setting" | "always" | "never";
+  /** Has a Send turn button, so the PUSH-TO-TALK switch applies. */
+  sendTurn?: boolean;
 }
 
 export interface Tool {
@@ -284,6 +292,7 @@ export const PROVIDERS: Provider[] = [
     exec: "remote",
     note: "Default. Unfiltered, no-nonsense response style.",
     engine: "xai",
+    bargeIn: "always",
     search: "builtin",
     ja: "prompt",
   },
@@ -294,6 +303,7 @@ export const PROVIDERS: Provider[] = [
     exec: "remote",
     note: "Best general performance.",
     engine: "openai",
+    bargeIn: "setting",
     search: "firecrawl",
     ja: "prompt",
   },
@@ -306,6 +316,7 @@ export const PROVIDERS: Provider[] = [
     exec: "remote",
     note: "Full-duplex GPT-Live. Native Japanese voices. Stores calls and remembers you.",
     engine: "openai-live",
+    bargeIn: "always",
     search: "builtin",
     ja: "voice",
   },
@@ -317,6 +328,7 @@ export const PROVIDERS: Provider[] = [
     exec: "remote",
     note: "Best voice fidelity. One platform agent per persona, per language.",
     engine: "elevenlabs",
+    bargeIn: "always",
     search: "firecrawl",
     ja: "agent",
   },
@@ -327,6 +339,7 @@ export const PROVIDERS: Provider[] = [
     exec: "remote",
     note: "Lowest first-token latency. Video input.",
     engine: "gemini",
+    bargeIn: "always",
     search: "builtin",
     ja: "prompt",
   },
@@ -337,6 +350,8 @@ export const PROVIDERS: Provider[] = [
     exec: "local / remote",
     note: "STT→LM→TTS cascade. Every leg cloud (HF/Mistral) or on-device (llama-server + mlx-audio).",
     engine: "cascade",
+    bargeIn: "never",
+    sendTurn: true,
     search: "firecrawl",
   },
   {
@@ -347,6 +362,7 @@ export const PROVIDERS: Provider[] = [
     exec: "remote",
     note: "Meta's Muse speech-to-speech through Vercel AI Gateway. Native Japanese voices.",
     engine: "gateway",
+    bargeIn: "always",
     search: "firecrawl",
     ja: "voice",
   },
@@ -358,6 +374,8 @@ export const PROVIDERS: Provider[] = [
     exec: "remote",
     note: "STT→LM→TTS through Vercel AI Gateway. Pick each model; mix makers freely.",
     engine: "gateway-cascade",
+    bargeIn: "setting",
+    sendTurn: true,
     search: "firecrawl",
     ja: "voice",
   },
@@ -368,6 +386,7 @@ export const PROVIDERS: Provider[] = [
     exec: "local",
     note: "Full-duplex PersonaPlex RL fine-tune on-device (MLX). Needs `mise run personaplex-local`.",
     engine: "moshi",
+    bargeIn: "always",
   },
 ];
 
